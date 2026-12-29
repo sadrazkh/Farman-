@@ -1,5 +1,8 @@
 package app.farman.nlu
 
+import app.farman.core.Day
+import app.farman.core.Week
+
 /** Times of day, weekdays and durations. All functions work on filler-free tokens. */
 internal object TimeParser {
     /** What was said about when; [hour] is on the 24 hour clock once [resolve] has run. */
@@ -11,11 +14,46 @@ internal object TimeParser {
         val days = LinkedHashSet<Int>()
         /** The days are said to repeat ("شنبه‌ها", "هر شنبه"); a bare "شنبه" may mean only the next one. */
         var repeats = false
-        /** 0 for "امروز", 1 for "فردا", 2 for "پس‌فردا". */
+        /** 0 for "امروز", 1 for "فردا", 2 for "پس‌فردا", 3 for "سه روز دیگه". */
         var dayOffset: Int? = null
         var tonight = false
+        /** "از فردا"; [dayOffset] is 1 then. */
+        var fromTomorrow = false
+        var date: Day.Jalali? = null
+        /** "شنبهٔ بعد" or "هفتهٔ بعد", the latter also without a day of the week. */
+        var week: Week? = null
         /** Index after the last word that belonged to the time. */
         var end = 0
+
+        val namesDay get() = dayOffset != null || days.isNotEmpty() || date != null || week != null
+
+        fun copy() = Moment().also {
+            it.hour = hour
+            it.minute = minute
+            it.minutesBefore = minutesBefore
+            it.part = part
+            it.days += days
+            it.repeats = repeats
+            it.dayOffset = dayOffset
+            it.tonight = tonight
+            it.fromTomorrow = fromTomorrow
+            it.date = date
+            it.week = week
+            it.end = end
+        }
+
+        /** Whether everything said about the day can be true together. */
+        fun agrees(): Boolean {
+            // "هر روز از فردا" is fine, "فردا" together with a weekday says two things at once
+            if (fromTomorrow) {
+                if (date != null || week != null || days.isNotEmpty() && !(repeats && days.size == Lexicon.week.size)) return false
+            } else if (dayOffset != null && (days.isNotEmpty() || date != null || week != null)) {
+                return false
+            }
+            if ((date != null || week != null) && (repeats || days.size > 1)) return false
+            if (date != null && week != null) return false
+            return !tonight || (dayOffset ?: 0) == 0 && days.isEmpty() && date == null && week == null
+        }
     }
 
     class Duration(val seconds: Int, val next: Int)
@@ -82,10 +120,7 @@ internal object TimeParser {
                 m.end = i
             }
         }
-        // "فردا" together with weekdays says two things at once
-        if (m.dayOffset != null && m.days.isNotEmpty()) return null
-        if (m.tonight && ((m.dayOffset ?: 0) != 0 || m.days.isNotEmpty())) return null
-        return m
+        return m.takeIf { it.agrees() }
     }
 
     private val EARLY = PersianText.fold("زود")
@@ -96,6 +131,88 @@ internal object TimeParser {
     private val afterBareHour = Lexicon.w("به با برای واسه که") + dayOffsets.keys
     private const val AND = "و"
     private const val TO = "به"
+    private const val FROM = "از"
+    private val TOMORROW = PersianText.fold("فردا")
+    private val AFTER = PersianText.fold("بعد")
+    private val DAY = PersianText.fold("روز")
+    private val YEAR = PersianText.fold("سال")
+    private val MONTH = PersianText.fold("ماه")
+    private val DATE = PersianText.fold("تاریخ")
+    private val thisOne = Lexicon.w("این همین")
+    private val following = Lexicon.w("بعد بعدی آینده")
+    private val later = Lexicon.w("دیگه دیگر بعد")
+    private val holidays = Lexicon.w("عید نوروز یلدا تعطیلات محرم رمضان")
+    private val ordinalEnding = Lexicon.w("ام م")
+
+    private val monthNames =
+        listOf("فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند")
+    fun monthName(month: Int) = monthNames[month - 1]
+    private val months = monthNames.withIndex().associate { PersianText.fold(it.value) to it.index + 1 }
+    private val ordinals: Map<String, Int> = buildMap {
+        fun add(value: Int, forms: String) = Lexicon.w(forms).forEach { put(it, value) }
+        add(1, "اول یکم"); add(2, "دوم"); add(3, "سوم"); add(4, "چهارم"); add(5, "پنجم"); add(6, "ششم شیشم"); add(7, "هفتم")
+        add(8, "هشتم"); add(9, "نهم"); add(10, "دهم"); add(11, "یازدهم"); add(12, "دوازدهم"); add(13, "سیزدهم")
+        add(14, "چهاردهم"); add(15, "پانزدهم پونزدهم"); add(16, "شانزدهم شونزدهم"); add(17, "هفدهم هیفدهم")
+        add(18, "هجدهم هیجدهم"); add(19, "نوزدهم"); add(20, "بیستم"); add(30, "سیم سیام")
+    }
+
+    private class Date(val date: Day.Jalali?, val next: Int)
+
+    /** "15 دی", "پانزدهم دی ماه", "۱۵ دی ۱۴۰۶"; null if there is none at [i]. The date in it is null if it cannot exist. */
+    private fun date(keys: List<String>, i: Int): Date? {
+        val first = keys.getOrNull(i) ?: return null
+        var day: Int
+        var p: Int
+        if (first in ordinals) {
+            day = ordinals.getValue(first)
+            p = i + 1
+        } else {
+            if (first == "یه") return null
+            val n = Numbers.read(keys, i) ?: return null
+            day = n.value
+            p = n.next
+            // "بیست و پنجم"
+            val unit = ordinals[keys.getOrNull(if (keys.getOrNull(p) == AND) p + 1 else p)]
+            if ((day == 20 || day == 30) && unit != null && unit < 10) {
+                day += unit
+                p += if (keys[p] == AND) 2 else 1
+            } else if (keys.getOrNull(p) in ordinalEnding) {
+                p++
+            }
+        }
+        val month = months[keys.getOrNull(p)] ?: return null
+        p++
+        if (keys.getOrNull(p) == MONTH) p++
+        val named = keys.getOrNull(p) == YEAR
+        val year = Numbers.read(keys, if (named) p + 1 else p, loose = false)?.takeIf { it.value in 1400..1499 }
+        if (year != null) p = year.next else if (named) return Date(null, p)
+        val possible = day in 1..if (month <= 6) 31 else 30
+        return Date(if (possible) Day.Jalali(day, month, year?.value) else null, p)
+    }
+
+    fun startsDate(ts: List<Token>, i: Int) = date(ts.map { it.key }, i) != null
+
+    /** "شنبه بعد ساعت پنج" and "شنبه بعد برم", but not "شنبه بعد ناهار", where "بعد" is "after". */
+    private fun closes(key: String?) = key == null || key in oclock || key in Lexicon.partOfDay || key in glue || ':' in key ||
+        Numbers.isNumeric(key) || key == TO || key == "با" || key == "که" || key.length > 2 && key[0] == 'ب' && key.endsWith("م")
+
+    /** "سه روز دیگه", "دو هفته بعد"; like [clock]. */
+    private fun daysAhead(keys: List<String>, i: Int, m: Moment): Int {
+        val n = Numbers.read(keys, i) ?: return i
+        val unit = when (keys.getOrNull(n.next)) {
+            DAY -> 1
+            WEEK -> 7
+            else -> return i
+        }
+        val after = keys.getOrNull(n.next + 1)
+        if (after !in later) return i
+        if (after == AFTER && !closes(keys.getOrNull(n.next + 2))) return -1
+        // "یه روز دیگه" is also "some other day"
+        if (n.value !in (if (unit == 1) 2 else 1)..366 / unit) return -1
+        if (m.dayOffset != null) return -1
+        m.dayOffset = n.value * unit
+        return n.next + 2
+    }
 
     /** New index, [i] if there is no time here, -1 if it is not a possible one. */
     private fun clock(ts: List<Token>, i: Int, m: Moment, strict: Boolean): Int {
@@ -158,6 +275,8 @@ internal object TimeParser {
             one != null && one.value == 1 && keys.getOrNull(one.next) in quarter -> {
                 minute = 15; next = one.next + 1; clear = true
             }
+            // "ساعت ۵ ۱۲ دی"
+            one != null && date(keys, at) != null -> if (joined) return -1
             one != null && (joined || Numbers.isDigits(keys[at])) -> {
                 val named = keys.getOrNull(one.next) in minuteWord
                 // "هفت و هشت" is more likely two hours than 7:08
@@ -191,10 +310,38 @@ internal object TimeParser {
         fun keyAt(p: Int) = ts.getOrNull(p)?.key
         fun day(p: Int) = keyAt(p)?.let(Lexicon::weekday)
 
+        if (key == FROM && keyAt(i + 1) == TOMORROW) {
+            if (m.dayOffset != null) return -1
+            m.fromTomorrow = true
+            m.dayOffset = 1
+            if (keyAt(i + 2) != TO || keyAt(i + 3) != AFTER) return i + 2
+            m.days += Lexicon.week
+            m.repeats = true
+            return i + 4
+        }
+        val keys = ts.map { it.key }
+        val dateAt = if (key == DATE) i + 1 else i
+        date(keys, dateAt)?.let {
+            if (it.date == null || m.date != null) return -1
+            m.date = it.date
+            return it.next
+        }
+        daysAhead(keys, i, m).let { if (it != i) return it }
+        if (key == WEEK && (keyAt(i + 1) in following || keyAt(i + 1) in later)) {
+            if (m.week != null || keyAt(i + 2) == FROM || keyAt(i + 2) in holidays) return -1
+            m.week = Week.NEXT_WEEK
+            return i + 2
+        }
+        if (key in thisOne && day(i + 1) != null) return i + 1
+
         if (key in every) {
             when (key) {
                 "هرشب" -> m.part = Part.NIGHT
                 EVERY_MORNING -> m.part = Part.MORNING
+            }
+            if (key == "هر" && keyAt(i + 1) == WEEK) { // "شنبه و دوشنبه هر هفته"
+                m.repeats = true
+                return i + 2
             }
             if (key == "هر") return if (day(i + 1) != null) i + 1 else -1
             m.days += Lexicon.week
@@ -236,7 +383,7 @@ internal object TimeParser {
             m.repeats = true
             return i + 2
         }
-        val start = if (key == "از") i + 1 else i
+        val start = if (key == FROM) i + 1 else i
         val first = day(start) ?: return i
         if (m.days.size == Lexicon.week.size) return -1
         if (keyAt(start - 1) == "هر" || PLURAL.any { keyAt(start).orEmpty().endsWith(it) }) m.repeats = true
@@ -246,7 +393,13 @@ internal object TimeParser {
             m.days += Lexicon.week.subList(first, last + 1)
             return start + 3
         }
+        if (start > i) return -1 // "از شنبه": every day from then on?
         m.days += Lexicon.week[first]
+        if (keyAt(start + 1) in following) {
+            if (m.week != null || keyAt(start + 1) == AFTER && !closes(keyAt(start + 2))) return -1
+            m.week = Week.NEXT
+            return start + 2
+        }
         return if (keyAt(start + 1) == AND && day(start + 2) != null) start + 2 else start + 1
     }
 
@@ -261,7 +414,7 @@ internal object TimeParser {
      * 11 are in the morning and 12 to 3 around noon; reminders at 7 to 11 are in the morning and 12 to 6 in the afternoon.
      *
      * "فردا ساعت ۱۲ شب" is the midnight that ends tomorrow, so it falls on the day after. "فردا ساعت ۲ شب" may be either of
-     * two nights and gives null.
+     * two nights and gives null, as does midnight on any later day.
      */
     fun resolve(m: Moment, waking: Boolean): Clock? {
         val h = m.hour
@@ -284,10 +437,13 @@ internal object TimeParser {
         val total = hour * 60 + m.minute - m.minutesBefore
         val clock = (total + 1440) % 1440
         var day = m.dayOffset
-        if (day != null && (m.part == Part.NIGHT || m.part == Part.MIDNIGHT || h == 24)) {
+        val oneDay = day != null || m.date != null || m.days.size == 1 && !m.repeats
+        if (oneDay && (m.part == Part.NIGHT || m.part == Part.MIDNIGHT || h == 24)) {
             if (h in 1..4) return null
-            if ((h == 12 || h == 24) && total >= 0) day++
-            if (day > 2) return null
+            if ((h == 12 || h == 24) && total >= 0) {
+                if (day == null || day > 1) return null
+                day++
+            }
         }
         return Clock(clock / 60, clock % 60, day)
     }

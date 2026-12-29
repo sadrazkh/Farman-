@@ -62,6 +62,10 @@ class PhoneCommandHandler internal constructor(
         is Command.OpenSettings -> device.settings(command)
         Command.TakePhoto -> device.takePhoto()
         is Command.Ask -> device.answer(command)
+        is Command.Unclear -> Preparation.Choose(
+            command.prompt, command.options.map { it.copy(detail = it.detail ?: device.describe(it.command)) },
+        )
+        is Command.Incomplete -> Preparation.NeedsInput(command.prompt, complete = command.complete)
         is Command.AirConditioner, is Command.Device, is Command.Unknown ->
             Preparation.Failed("این دستور را نمی‌توانم انجام بدهم.")
     }

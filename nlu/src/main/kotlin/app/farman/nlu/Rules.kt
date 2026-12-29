@@ -6,6 +6,7 @@ import app.farman.core.Channel
 import app.farman.core.Command
 import app.farman.core.LevelChange
 import app.farman.core.MediaAction
+import app.farman.core.Option
 import app.farman.core.Question
 import app.farman.core.Recipient
 import app.farman.core.SettingsPage
@@ -33,6 +34,10 @@ internal class Rules(
     /** "کولر رو روشن و چراغ رو خاموش کن" */
     private val sharesVerb = following.firstOrNull()?.key == "و"
 
+    /** Set for a reminder whose text comes last: the same one about something else. */
+    var remindOf: ((String) -> Command?)? = null
+        private set
+
     fun match(): List<Command>? {
         message()?.let { return it }
         if (ts.isEmpty()) return null
@@ -50,7 +55,8 @@ internal class Rules(
     private fun isFiller(i: Int): Boolean {
         val key = all[i].key
         return when (key) {
-            "یه" -> all.getOrNull(i + 1)?.key !in COUNTED
+            // "یه هفته دیگه" is not "هفته دیگه"
+            "یه" -> all.getOrNull(i + 1)?.key.let { it !in COUNTED && it != WEEK }
             // "یک زنگ بزن", but "ساعت یک زنگ بذار"
             "یک" -> all.getOrNull(i + 1)?.key in COUNTABLE && all.getOrNull(i - 1)?.key.let { it == null || it !in BEFORE_NUMBER && !Numbers.isNumeric(it) }
             LATER -> all.getOrNull(i - 1)?.key.let { it !in COUNTED && it !in LONG_UNITS }
@@ -389,7 +395,9 @@ internal class Rules(
         }
         if (forWhat != null) {
             var e = forWhat + 1
-            while (e < rest.size && !Lexicon.endsName(rest[e].key) && !Numbers.isNumeric(rest[e].key) && rest[e].key !in WHEN) e++
+            while (e < rest.size && !Lexicon.endsName(rest[e].key) && !Numbers.isNumeric(rest[e].key) && rest[e].key !in WHEN &&
+                !TimeParser.startsDate(rest, e)
+            ) e++
             if (e - forWhat - 1 !in 1..3) return null
             label = norm(rest.subList(forWhat + 1, e))
             rest = rest.subList(0, forWhat) + rest.subList(e, rest.size)
@@ -399,8 +407,7 @@ internal class Rules(
         if (timerNoun) return null
         val m = TimeParser.moment(rest, 0, strict = false) ?: return null
         if (rest.drop(m.end).any { it.key !in TimeParser.glue }) return null
-        val at = TimeParser.resolve(m, waking) ?: return null
-        return Command.SetAlarm(at.hour, at.minute, label, m.days, at.dayOffset)
+        return Schedule(label, alarm = true, waking).command(m)
     }
 
     /** "زنگ‌هامو نشون بده". A single "زنگ" is also a door bell and a ringtone. */
@@ -462,16 +469,69 @@ internal class Rules(
             }
         }
         // "فردا ساعت پنج یادم بنداز جمعه بلیط بگیرم": everything is said, so "جمعه" is part of the text
-        if (m.hour >= 0 && (m.dayOffset != null || m.days.isNotEmpty())) return remindAt(m, reminderText(after))
+        if (m.hour >= 0 && m.namesDay) return remindAt(m, reminderText(after))
         m.end = 0
         val dayOpen = m.hour < 0
         TimeParser.moment(after, 0, strict = true, m) ?: return null
         // "ساعت پنج یادم بنداز فردا نون بخرم": today at five, or tomorrow?
-        if (!dayOpen && (m.dayOffset != null || m.days.isNotEmpty())) return null
+        if (!dayOpen && m.namesDay) return null
         val text = reminderText(after.drop(m.end))
         if (!toMe && text.words.firstOrNull()?.key == "به" && (text.words.any { it.key == "که" } || text.words.none(::isFirstPerson))) return null
-        if (text.words.isNotEmpty() && leavesTimeOut(text.words, m)) return null
+        if (text.words.isNotEmpty() && leavesTimeOut(text.words, m)) return timeAtEnd(text, m)
+        if (text.valid && m.hour < 0 && !m.namesDay && !m.tonight && mentionsTime(text.words)) {
+            remindOf = { Schedule(it).whenQuestion() }
+            return Schedule(text.text).whenQuestion()
+        }
         return remindAt(m, text)
+    }
+
+    /**
+     * "یادم بنداز برم دکتر فردا ساعت پنج". Behind "بگم", a noun or "برای" the time may as well belong to the text, and then
+     * the user is asked. [m] is what was said before the text.
+     */
+    private fun timeAtEnd(text: ReminderText, m: TimeParser.Moment): Command? {
+        val words = text.words
+        if (!text.valid || text.text == null || m.hour >= 0) return null
+        for (i in 1..words.lastIndex) {
+            val key = words[i].key
+            if (key in TimeParser.glue && key !in BEFORE_TIME) continue
+            val wait = TimeParser.duration(words, i)?.takeIf { it.next == words.lastIndex && words.last().key in AFTER }
+            val at = if (wait == null) TimeParser.moment(words, i, strict = true, m.copy())?.takeIf { it.end == words.size } else null
+            if (wait == null && at == null) continue
+            if (wait != null && (m.namesDay || m.part != null)) return null
+            val before = words.subList(0, i)
+            val previous = before.last().key
+            if (previous in NOT_BEFORE_TIME || Numbers.isNumeric(previous) || leavesTimeOut(before, m)) return null
+            val short = raw(before)
+            remindOf = { t -> if (wait != null) Command.SetTimer(wait.seconds, t) else Schedule(t).command(at!!) }
+            val timed = remindOf!!(short) ?: return null
+            if (key !in FOR && endsBeforeTime(before)) return timed
+            val untimed = Schedule(text.text).command(m) ?: return null
+            // Whatever follows could not be told apart either.
+            if (!last) return null
+            return Command.Unclear(
+                "«${raw(words.subList(i, words.size))}» زمان یادآوری است یا جزو متن آن؟",
+                listOf(Option("زمان یادآوری", null, timed), Option("جزو متن", "«${text.text}»", untimed)),
+            )
+        }
+        return null
+    }
+
+    /** Whether nothing in [words] can take a time after it: "به علی زنگ بزنم", "برم دکتر", but not "بلیط بگیرم". */
+    private fun endsBeforeTime(words: List<Token>): Boolean {
+        val keys = words.map { it.key }
+        if (keys.any { it in SAYING || it in BOOKING }) return false
+        val verb = words.indexOfLast(::isFirstPerson)
+        if (verb < 0) return false
+        val rest = keys.drop(verb + 1)
+        return rest.isEmpty() || keys[verb] in GOING && rest.size <= 3 && rest[0] !in Lexicon.prepositions ||
+            rest.size == 2 && rest[0] in Lexicon.prepositions && (rest[1] in People.firstNames || rest[1] in Lexicon.kin)
+    }
+
+    /** "جلسه ساعت پنجه" */
+    private fun mentionsTime(words: List<Token>) = words.indices.any { i ->
+        val next = words.getOrNull(i + 1)?.key.orEmpty()
+        words[i].key == CLOCK && (Numbers.isNumeric(next) || ':' in next || next.endsWith("ه") && Numbers.isNumeric(next.dropLast(1)))
     }
 
     /** "فردا ساعت پنج جلسه رو یادم بنداز" */
@@ -482,7 +542,8 @@ internal class Rules(
         val text = words.drop(if (later) d!!.next + 1 else m.end)
         if (text.size !in 1..6 || text.any { Lexicon.endsName(it.key) && it.key != BUYING }) return null
         if (later) return Command.SetTimer(d!!.seconds, raw(text))
-        return if (leavesTimeOut(text, m)) null else remindAt(m, ReminderText(text, raw(text)))
+        // Said to the end, so that a command after it is one of its own: no [remindOf].
+        return if (leavesTimeOut(text, m)) null else Schedule(raw(text)).command(m)
     }
 
     /** [text] is null when there are no words, or when [valid] is false. */
@@ -505,19 +566,14 @@ internal class Rules(
     private fun commandIsApart() = (sharesVerb || following[0].afterBreak) &&
         following.takeWhile { it.key in Lexicon.connector }.all { it.key == "و" }
 
-    private fun remindIn(seconds: Int, after: List<Token>): Command? =
-        reminderText(after).takeIf { it.valid }?.let { Command.SetTimer(seconds, it.text) }
+    private fun remindIn(seconds: Int, after: List<Token>): Command? {
+        remindOf = { Command.SetTimer(seconds, it) }
+        return reminderText(after).takeIf { it.valid }?.let { Command.SetTimer(seconds, it.text) }
+    }
 
     private fun remindAt(m: TimeParser.Moment, text: ReminderText): Command? {
-        if (!text.valid || m.days.isNotEmpty() && !m.repeats) return null
-        if (m.hour < 0) {
-            // "فردا صبح" has no place in the command
-            if (m.part != null || m.days.isNotEmpty() || text.text == null) return null
-            return Command.Remind(text.text, m.dayOffset)
-        }
-        val at = TimeParser.resolve(m, waking = false) ?: return null
-        if (text.text == null || m.days.isNotEmpty()) return Command.SetAlarm(at.hour, at.minute, text.text, m.days, at.dayOffset)
-        return Command.Remind(text.text, at.dayOffset, at.hour, at.minute)
+        remindOf = { Schedule(it).command(m) }
+        return if (text.valid) Schedule(text.text).command(m) else null
     }
 
     private fun isFirstPerson(t: Token) = t.key.endsWith("م") && t.key !in NOT_FIRST_PERSON &&
@@ -529,7 +585,7 @@ internal class Rules(
      */
     private fun leavesTimeOut(words: List<Token>, m: TimeParser.Moment): Boolean {
         val keys = words.map { it.key }
-        val hasDay = m.dayOffset != null || m.days.isNotEmpty() || m.tonight
+        val hasDay = m.namesDay || m.tonight
         val hasTime = m.hour >= 0
         if (!hasTime && Numbers.isNumeric(keys[0]) && keys[0] != "یه" && keys.getOrNull(1) !in COUNTERS) return true
         if (!hasTime && keys[0] in RELATIVE) return true // "بعد کلاس"
@@ -1009,6 +1065,7 @@ internal class Rules(
         val ALARM_NOUN = w("آلارم هشدار زنگ")
         val WIND = k("کوک")
         val CLOCK = k("ساعت")
+        val WEEK = k("هفته")
         val ADJUST = k("تنظیم")
         val SET_VERBS = w("کن بذار بگیر")
         val SET_WORDS = w("تنظیم کوک ست فعال روشن شروع ثبت")
@@ -1030,6 +1087,12 @@ internal class Rules(
         val TAKEN_BACK = w("ولش بیخیال")
         val NOT_FIRST_PERSON = w("بهم باهم بازم بام بادام بیرم")
         val SAYING = w("بگم بپرسم بنویسم")
+        /** What is arranged for a time: "بلیط بگیرم فردا" may be about a ticket for tomorrow. */
+        val BOOKING = w("قرار وقت نوبت بلیط بلیت رزرو میز جا دعوت")
+        val GOING = w("برم بریم بیام برسم برگردم ببرم")
+        /** Of the words that may stand in a time, those that can begin it. */
+        val BEFORE_TIME = w("امروز فردا پسفردا برای واسه سر راس روز در")
+        val NOT_BEFORE_TIME = w("تا از قبل بعد و یا نه ولی که مگر پس هر حدود حدودای حوالی طرفای نزدیک نزدیکای دور غیر بجز جز به با مثل")
         val DAY_WORDS = w("امروز فردا فردای پسفردا پسفردای امشب هفته ماه هرروز هرشب هرصبح عید نوروز یلدا تعطیلات")
         val FIRST_OR_LAST = w("اول یکم اوایل آخر اواخر")
         val DATE_LEAD = w("روز تاریخ")

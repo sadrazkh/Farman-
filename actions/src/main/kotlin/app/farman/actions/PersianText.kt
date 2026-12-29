@@ -67,10 +67,10 @@ internal object PersianText {
         DayOfWeek.FRIDAY -> "جمعه"
     }
 
-    fun date(date: LocalDate): String {
-        val jalali = JalaliDate.from(date)
-        return "${weekday(date)}، ${ordinal(jalali.day)} ${jalali.monthName} ${number(jalali.year)}"
-    }
+    fun date(date: LocalDate): String = "${weekday(date)}، ${dayAndMonth(date)} ${number(JalaliDate.from(date).year)}"
+
+    /** "پانزدهم دی" */
+    fun dayAndMonth(date: LocalDate): String = JalaliDate.from(date).let { "${ordinal(it.day)} ${it.monthName}" }
 
     /** [days] are java.util.Calendar numbers; the week starts on Saturday. */
     fun weekdays(days: Set<Int>): String {
