@@ -190,7 +190,7 @@ class TinyAsrEngineTest {
     @Test fun `quieter people nearby neither hold up the turn nor get into the text`() = run {
         val (last, seconds) = amongOthers(talk) { if (it in 11 until 22) -20.0 else -34.0 }
         assertEquals(SpeechEvent.Final("به علی زنگ بزن"), last)
-        assertEquals(2.2 + Pause.DONE + Pause.OTHERS, seconds, 0.11)
+        assertEquals(2.2 + 1.5, seconds, 0.01) // of others' speech; DONE + OTHERS are over by then
     }
 
     @Test fun `a sentence may end softly`() = run {

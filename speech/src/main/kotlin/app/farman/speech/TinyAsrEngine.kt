@@ -217,7 +217,7 @@ class TinyAsrEngine internal constructor(
         const val SILENT_SECONDS = 6
 
         /** Seconds of speech, all of it quieter than the speaker, that make it other people's. */
-        const val OTHERS_HEARD = 0.95f
+        const val OTHERS_HEARD = 1.45f
         const val LOAD_FAILED = "بارگذاری تشخیص گفتار انجام نشد. برنامه را ببندید و دوباره باز کنید."
         val NOTHING_HEARD = SpeechEvent.Error(SpeechError.NOTHING_HEARD, "چیزی نشنیدم. دوباره بگویید.")
 
