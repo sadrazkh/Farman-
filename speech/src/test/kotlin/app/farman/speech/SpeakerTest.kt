@@ -48,6 +48,13 @@ class SpeakerTest {
         assertEquals(listOf(1.2), speaker.sinceStart(words(0.5, 1.2)).starts())
     }
 
+    @Test fun `a long horn is not the speaker's level`() {
+        repeat(10) { speaker.hear(-5f, isSpeech = false) }
+        hear(10 to -20f, 6 to -60f)
+        assertEquals(0.6f, speaker.silence, 0.01f)
+        assertFalse(speaker.isLoud)
+    }
+
     @Test fun `without a sound everything is kept`() {
         hear(20 to -180f)
         assertEquals(0f, speaker.silence, 0f)

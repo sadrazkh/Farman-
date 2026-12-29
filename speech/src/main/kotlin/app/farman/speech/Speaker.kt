@@ -7,8 +7,8 @@ internal class Word(val text: String, val start: Float, val join: Boolean = fals
 
 /**
  * Tells the one who holds the phone from people talking further away, by loudness alone. Voices 11 dB and more below
- * the speaker's are told apart, someone right beside them is not. Measured with levels that wander and sink as speech
- * does: see the tests and docs/DEV.md.
+ * the speaker's are told apart, someone right beside them is not. The numbers were
+ * tuned with speech whose level wanders by 6 dB and sinks by up to 6 more towards the end.
  */
 internal class Speaker {
     /** dB of each 0.1 s so far. */
@@ -17,14 +17,14 @@ internal class Speaker {
     /** Whether the VAD took each for speech. */
     private val speech = ArrayList<Boolean>()
 
-    /** How loud the speaker is: the fifth loudest 0.1 s, so that a slammed door does not count. */
+    /** How loud the speaker is: the fifth loudest 0.1 s of speech, so that neither a horn nor a knock counts. */
     private var voice = SILENCE
 
     /** The seconds between which the speaker was heard; null before that. */
     private var spoke: ClosedFloatingPointRange<Float>? = null
 
     /** The last 0.1 s was as loud as the speaker: they may be about to go on. */
-    val isLoud: Boolean get() = levels.isNotEmpty() && isLoud(levels.size - 1)
+    val isLoud: Boolean get() = spoke != null && isLoud(levels.size - 1)
 
     /** Seconds since the speaker was heard; 0 if they were not yet. */
     val silence: Float get() = spoke?.let { levels.size * STEP - it.endInclusive } ?: 0f
@@ -36,9 +36,11 @@ internal class Speaker {
     fun hear(decibels: Float, isSpeech: Boolean) {
         levels += decibels
         speech += isSpeech
-        voice = levels.sortedDescending()[minOf(LOUDEST, levels.size) - 1]
-        // one loud moment alone is a knock, or a neighbour's
-        val loud = levels.indices.filter { i -> isLoud(i) && (i - 2..i + 2).any { it != i && it in levels.indices && isLoud(it) } }
+        val said = levels.filterIndexed { i, _ -> speech[i] }.sortedDescending()
+        voice = said.getOrNull(minOf(LOUDEST, said.size) - 1) ?: return
+        // the VAD notices speech late; one loud moment alone is a knock, or a neighbour's
+        val spoken = levels.indices.filter { i -> isLoud(i) && (i..i + 3).any { speech.getOrElse(it) { false } } }
+        val loud = spoken.filter { i -> spoken.any { it != i && it in i - 2..i + 2 } }
         spoke = if (loud.isEmpty()) null else loud.first() * STEP..(loud.last() + 1) * STEP
     }
 
