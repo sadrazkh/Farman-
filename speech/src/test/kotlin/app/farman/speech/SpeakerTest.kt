@@ -8,17 +8,25 @@ import org.junit.Test
 class SpeakerTest {
     private val speaker = Speaker()
 
-    private fun hear(vararg parts: Pair<Int, Float>) = parts.forEach { (tenths, db) -> repeat(tenths) { speaker.hear(db) } }
+    private fun hear(vararg parts: Pair<Int, Float>) = parts.forEach { (tenths, db) -> repeat(tenths) { speaker.hear(db, isSpeech = db > -50f) } }
     private fun words(vararg starts: Double) = starts.map { Word("$it", it.toFloat()) }
     private fun List<Word>.starts() = map { it.text.toDouble() }
 
     @Test fun `silence is counted from the last loud moment, whoever else talks`() {
         hear(10 to -36f, 10 to -20f, 12 to -34f)
         assertEquals(1.2f, speaker.silence, 0.01f)
+        assertEquals(1.2f, speaker.others, 0.01f)
         assertFalse(speaker.isLoud)
         hear(2 to -24f)
         assertEquals(0f, speaker.silence, 0.01f)
+        assertEquals(0f, speaker.others, 0.01f)
         assertTrue(speaker.isLoud)
+    }
+
+    @Test fun `silence is nobody else talking`() {
+        hear(10 to -20f, 10 to -60f, 3 to -34f)
+        assertEquals(1.3f, speaker.silence, 0.01f)
+        assertEquals(0.3f, speaker.others, 0.01f)
     }
 
     @Test fun `only the speaker's words are kept`() {

@@ -177,10 +177,11 @@ class TinyAsrEngine internal constructor(
             if (count < 0 || (stopped && count == 0)) break
             heard += count
             val decibels = decibels(buffer, count)
-            if (count == buffer.size) speaker.hear(decibels)
             if (!stopped) emit(SpeechEvent.Level(level(decibels)))
 
             val ended = transcript.apply(session.push(buffer, count))
+            val quiet = session.quiet()
+            if (count == buffer.size) speaker.hear(decibels, isSpeech = quiet == 0f)
             val text = speaker.sinceStart(transcript.words).joined()
             if (ended && text.isNotEmpty()) return SpeechEvent.Final(text)
             if (text != shown) {
@@ -189,11 +190,10 @@ class TinyAsrEngine internal constructor(
                 emit(SpeechEvent.Partial(text))
             }
             if (text.isNotEmpty()) {
-                val quiet = session.quiet()
                 val pause = pauseAfter(text, freeText)
                 if (quiet >= pause + Pause.ONSET || (quiet >= pause && !speaker.isLoud)) break
-                // speech went on after the speaker's last word: it is someone else's
-                if (speaker.silence >= quiet + OTHERS_HEARD) {
+                // speech that has gone on for longer than the soft end of a sentence is someone else's
+                if (speaker.others >= OTHERS_HEARD) {
                     val own = speaker.own(transcript.words).joined()
                     if (own.isNotEmpty() && speaker.silence >= pauseAfter(own, freeText) + Pause.OTHERS) {
                         return SpeechEvent.Final(own)
@@ -211,7 +211,9 @@ class TinyAsrEngine internal constructor(
     private companion object {
         const val MAX_SECONDS = 20
         const val SILENT_SECONDS = 6
-        const val OTHERS_HEARD = 0.3f
+
+        /** Seconds of speech, all of it quieter than the speaker, that make it other people's. */
+        const val OTHERS_HEARD = 0.95f
         const val LOAD_FAILED = "بارگذاری تشخیص گفتار انجام نشد. برنامه را ببندید و دوباره باز کنید."
         val NOTHING_HEARD = SpeechEvent.Error(SpeechError.NOTHING_HEARD, "چیزی نشنیدم. دوباره بگویید.")
 

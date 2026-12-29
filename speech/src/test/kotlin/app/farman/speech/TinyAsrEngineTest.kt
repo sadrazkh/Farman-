@@ -193,6 +193,35 @@ class TinyAsrEngineTest {
         assertEquals(2.2 + Pause.DONE + Pause.OTHERS, seconds, 0.11)
     }
 
+    @Test fun `a sentence may end softly`() = run {
+        var pushes = 0
+        val words = "کولر رو بذار روی هفتاد درصد".split(' ')
+        val fake = object : Recognizer {
+            override fun open(phrases: String) = object : Recognizer.Session {
+                override fun push(pcm: ShortArray, count: Int) = if (++pushes == 5) "[${partial(words, emptyList())}]" else "[]"
+                override fun quiet() = maxOf(0, pushes - 21) / 10f
+                override fun finish() = "[]"
+                override fun close() = Unit
+            }
+            override fun close() = Unit
+        }
+        val input = object : AudioInput {
+            override fun read(buffer: ShortArray, wait: Boolean): Int {
+                buffer.fill(if (pushes < 12) 3000 else if (pushes < 21) 900 else 0)
+                return buffer.size
+            }
+            override fun close() = Unit
+        }
+        val engine = TinyAsrEngine(
+            files = ModelFiles(File(folder.root, "asr")) { throw IOException("no asset") }.also { placeModels() },
+            recognizer = { _, _, _ -> fake },
+            pinThread = { 1 },
+            input = { input },
+        )
+        assertEquals(SpeechEvent.Final(words.joinToString(" ")), engine.listen(listOf("کولر")).toList().last())
+        assertEquals(21 + 12, pushes)
+    }
+
     @Test fun `someone as loud as the speaker cannot be told apart`() = run {
         val (last, seconds) = amongOthers(talk) { if (it in 11 until 22) -20.0 else -25.0 }
         assertEquals(SpeechEvent.Final(talk.joinToString(" ") { it.first }), last)

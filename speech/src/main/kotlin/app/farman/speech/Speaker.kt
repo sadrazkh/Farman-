@@ -1,5 +1,7 @@
 package app.farman.speech
 
+import kotlin.math.roundToInt
+
 /** A word as TinyASR gives it: [start] in seconds from the start of the recording; [join]: no space before it. */
 internal class Word(val text: String, val start: Float, val join: Boolean = false)
 
@@ -11,6 +13,9 @@ internal class Word(val text: String, val start: Float, val join: Boolean = fals
 internal class Speaker {
     /** dB of each 0.1 s so far. */
     private val levels = ArrayList<Float>()
+
+    /** Whether the VAD took each for speech. */
+    private val speech = ArrayList<Boolean>()
 
     /** How loud the speaker is: the fifth loudest 0.1 s, so that a slammed door does not count. */
     private var voice = SILENCE
@@ -24,9 +29,13 @@ internal class Speaker {
     /** Seconds since the speaker was heard; 0 if they were not yet. */
     val silence: Float get() = spoke?.let { levels.size * STEP - it.endInclusive } ?: 0f
 
+    /** Seconds of speech, by anybody, since the speaker was heard. */
+    val others: Float get() = spoke?.let { speech.drop((it.endInclusive / STEP).roundToInt()).count { s -> s } * STEP } ?: 0f
+
     /** Takes the loudness of the next 0.1 s. */
-    fun hear(decibels: Float) {
+    fun hear(decibels: Float, isSpeech: Boolean) {
         levels += decibels
+        speech += isSpeech
         voice = levels.sortedDescending()[minOf(LOUDEST, levels.size) - 1]
         // one loud moment alone is a knock, or a neighbour's
         val loud = levels.indices.filter { i -> isLoud(i) && (i - 2..i + 2).any { it != i && it in levels.indices && isLoud(it) } }
