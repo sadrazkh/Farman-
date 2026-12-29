@@ -1,11 +1,13 @@
 package app.farman.assistant
 
+import app.farman.actions.JoinedContact
 import app.farman.core.ActionResult
 import app.farman.core.Command
 import app.farman.core.CommandHandler
 import app.farman.core.CommandParser
 import app.farman.core.EngineState
 import app.farman.core.Option
+import app.farman.core.Parsed
 import app.farman.core.Preparation
 import app.farman.core.PreparedAction
 import app.farman.core.SpeechEngine
@@ -50,6 +52,9 @@ class AssistantController(
     /** A call is ringing or going on. */
     private val phoneInUse: () -> Boolean = { false },
     private val hints: suspend () -> List<String> = { emptyList() },
+    private val joinedContacts: suspend (List<Command>, String) -> List<JoinedContact> = { _, _ -> emptyList() },
+    /** Calls that only open the dialler with an emergency number are never held up. */
+    private val isEmergency: (Command) -> Boolean = { false },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val _state = MutableStateFlow(AssistantState())
@@ -73,15 +78,18 @@ class AssistantController(
 
     // region User input
 
-    /** Starts a new voice command. Ignored while another is in progress. */
-    fun startListening(): Boolean = begin(Phase.LoadingModel) {
+    /**
+     * Starts a new voice command. Ignored while another is in progress. Without [byUser] another app may be behind it,
+     * perhaps playing speech: no call or message then goes through without a touch.
+     */
+    fun startListening(byUser: Boolean = true): Boolean = begin(Phase.LoadingModel) {
         if (!microphoneAllowed()) return@begin notice(texts.microphoneMissing)
         if (!loadModel()) return@begin notice(modelError())
         val words = expectedWords()
         if (!foreground.value) return@begin
         setPhase(Phase.Listening)
         when (val heard = listenOnce(words)) {
-            is Heard.Text -> carryOut(heard.text, byVoice = true)
+            is Heard.Text -> carryOut(heard.text, Turn(byVoice = true, byUser))
             is Heard.Problem -> notice(heard.message)
             Heard.Nothing -> if (foreground.value) notice(texts.nothingHeard)
         }
@@ -94,7 +102,7 @@ class AssistantController(
     fun submit(text: String): Boolean {
         val clean = text.trim()
         if (clean.isEmpty()) return false
-        if (!busy) return begin(Phase.Preparing) { carryOut(clean, byVoice = false) }
+        if (!busy) return begin(Phase.Preparing) { carryOut(clean, Turn(byVoice = false, byUser = true)) }
         val question = pending ?: return false
         if (question.answerWith(clean, byVoice = false)) return true
         setQuestion(unclear = true)
@@ -208,24 +216,29 @@ class AssistantController(
         return true
     }
 
-    private suspend fun carryOut(text: String, byVoice: Boolean) {
+    private suspend fun carryOut(text: String, turn: Turn) {
         _state.update { it.copy(phase = Phase.Preparing, transcript = text, partial = "") }
-        val commands = safely(null) { parser.parse(text).commands }?.takeIf { it.isNotEmpty() }
-            ?: listOf(Command.Unknown(text))
+        val parsed = safely(null) { parser.parse(text) }?.takeIf { it.commands.isNotEmpty() }
+            ?: Parsed(listOf(Command.Unknown(text)), text)
+        val commands = withJoinedContacts(parsed, turn)
+        if (commands == null) {
+            _state.update { it.copy(phase = Phase.Preparing, outcomes = it.outcomes + cancelled()) }
+            return remember(text, ok = false)
+        }
         var allDone = true
         var toSay: String? = null
         for ((index, command) in commands.withIndex()) {
             val remaining = commands.size - index
             val called = commands.getOrNull(index - 1) is Command.Call &&
                 _state.value.outcomes.lastOrNull()?.status == OutcomeStatus.DONE
-            if (index > 0 && !stillHere(called) && !askToContinue(null, remaining, byVoice)) {
+            if (index > 0 && !stillHere(called) && !askToContinue(null, remaining, turn.byVoice)) {
                 allDone = false
                 break
             }
             _state.update {
                 it.copy(step = if (commands.size > 1) Step(index + 1, commands.size) else null)
             }
-            val outcome = execute(command, byVoice)
+            val outcome = execute(command, turn)
             _state.update { it.copy(phase = Phase.Preparing, outcomes = it.outcomes + outcome) }
             val done = outcome.status == OutcomeStatus.DONE
             allDone = allDone && done
@@ -234,7 +247,7 @@ class AssistantController(
             if (remaining == 1) {
                 toSay = spoken
             } else if (!done) {
-                if (!askToContinue(outcome.message, remaining - 1, byVoice)) break
+                if (!askToContinue(outcome.message, remaining - 1, turn.byVoice)) break
             } else if (spoken != null) {
                 say(spoken)
             }
@@ -245,7 +258,39 @@ class AssistantController(
         toSay?.let { say(it) }
     }
 
-    private suspend fun execute(command: Command, byVoice: Boolean): Outcome {
+    /** Puts "علی و سارا" together again when that is one contact; null if the user, being asked, wants neither. */
+    private suspend fun withJoinedContacts(parsed: Parsed, turn: Turn): List<Command>? {
+        val commands = parsed.commands.toMutableList()
+        val joined = safely(emptyList()) { joinedContacts(parsed.commands, parsed.normalizedText) }
+        // From the end, so that the earlier positions stay right.
+        for (contact in joined.asReversed()) {
+            val run = commands.subList(contact.from, contact.until)
+            if (!contact.sure) {
+                val options = listOf(
+                    Option(texts.oneContact, contact.name, contact.command),
+                    Option(texts.separateContacts, contact.people.joinToString("، "), run.first()),
+                )
+                val prompt = texts.oneOrSeveral.format(contact.name)
+                val spoken = "$prompt ${options.joinToString("، ") { it.label }}"
+                val reply = ask(
+                    spoken, turn.byVoice, texts.unclearChoice,
+                    interpret = { said ->
+                        VoiceAnswers.pick(said.text, options)
+                            ?.let { if (it == VoiceAnswers.NONE) Reply.No else Reply.Pick(it) }
+                    },
+                    hints = options.map { it.label },
+                ) { id -> Phase.Choose(id, prompt, options) }
+                val index = (reply as? Reply.Pick)?.index ?: return null
+                if (index != 0) continue
+            }
+            run.clear()
+            commands.add(contact.from, contact.command)
+        }
+        return commands
+    }
+
+    private suspend fun execute(command: Command, turn: Turn): Outcome {
+        val byVoice = turn.byVoice
         var current = command
         val asked = mutableSetOf<Pair<Command, Set<String>>>()
         repeat(MAX_STEPS) {
@@ -296,22 +341,26 @@ class AssistantController(
                     current = safely(null) { next.complete(text) } ?: return failure(texts.failed)
                 }
 
-                is Preparation.Ready -> return finish(next.action, current, byVoice)
+                is Preparation.Ready -> return finish(next.action, current, turn)
             }
         }
         return failure(texts.failed)
     }
 
-    private suspend fun finish(action: PreparedAction, command: Command, byVoice: Boolean): Outcome {
+    private suspend fun finish(action: PreparedAction, command: Command, turn: Turn): Outcome {
         val summary = action.summary
         val kind = when (command) {
             is Command.Call -> ConfirmKind.CALL
             is Command.SendMessage -> ConfirmKind.MESSAGE
             else -> ConfirmKind.OTHER
         }
-        if (action.needsConfirmation) {
+        // A "yes" could be played by another app just as well as the command.
+        val byTouch = !turn.byUser && kind != ConfirmKind.OTHER && !isEmergency(command)
+        if (action.needsConfirmation || byTouch) {
             val message = (command as? Command.SendMessage)?.body
-            val reply = askYesNo(summary, byVoice) { id -> Phase.Confirm(id, summary, message, kind) }
+            val reply = askYesNo(summary, turn.byVoice && !byTouch) { id ->
+                Phase.Confirm(id, summary, message, kind, byTouch)
+            }
             if (reply != Reply.Yes) return cancelled(summary)
         }
         setPhase(Phase.Running(summary, kind))
@@ -538,6 +587,8 @@ class AssistantController(
         currentCoroutineContext().ensureActive()
         return result
     }
+
+    private class Turn(val byVoice: Boolean, val byUser: Boolean)
 
     private data class Said(val text: String, val byVoice: Boolean)
 

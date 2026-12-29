@@ -93,6 +93,8 @@ sealed interface Phase {
         /** The full text that will be sent, for messages. */
         val message: String? = null,
         val kind: ConfirmKind = ConfirmKind.OTHER,
+        /** The microphone was opened by something other than the user, so it does not listen for a "yes" by itself. */
+        val byTouch: Boolean = false,
         override val voice: Voice = Voice.WAITING,
         override val unclear: Boolean = false,
     ) : Question
@@ -122,6 +124,10 @@ data class AssistantTexts(
     val unclearYesNo: String,
     val unclearChoice: String,
     val continueQuestion: String,
+    /** Holds a %1$s for the name. */
+    val oneOrSeveral: String,
+    val oneContact: String,
+    val separateContacts: String,
 )
 
 /** Reads replies aloud. */

@@ -17,6 +17,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.farman.assistant.OutcomeStatus
 import app.farman.assistant.Phase
+import app.farman.entry.Opening
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,7 +96,7 @@ class MainActivityTest {
     }
 
     @Test fun listenShortcutAsksForTheMicrophoneFirst() {
-        open(MainActivity.ACTION_LISTEN).use {
+        ActivityScenario.launch<MainActivity>(Opening.listenIntent(app)).use {
             waitForText(R.string.welcome_allow)
             assertEquals(Phase.Idle, state.phase)
         }

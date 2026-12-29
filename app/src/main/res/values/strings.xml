@@ -70,6 +70,7 @@
     <string name="confirm_send">بفرست</string>
     <string name="confirm_do">انجام بده</string>
     <string name="confirm_hint">می‌توانید بگویید «بله» یا «نه».</string>
+    <string name="confirm_by_touch">این بار معلوم نیست خودتان فرمان را باز کرده باشید. برای تأیید، دکمه را بزنید.</string>
     <string name="unclear_answer">متوجه جواب نشدم. دکمه را بزنید یا دوباره بگویید.</string>
     <string name="choose_none">هیچ‌کدام</string>
     <string name="input_skip">منصرف شدم</string>
@@ -99,6 +100,10 @@
     <string name="say_unclear_choice">متوجه نشدم. اسم یا شماره‌اش را بگویید.</string>
     <string name="say_continue">فرمان‌های بعدی را ادامه بدهم؟</string>
 
+    <string name="one_or_several">«%1$s» یک مخاطب است یا چند نفر؟</string>
+    <string name="one_contact">یک مخاطب</string>
+    <string name="separate_contacts">چند نفر، جدا</string>
+
     <!-- Welcome -->
     <string name="welcome_title">حرف بزنید، انجام می‌شود</string>
     <string name="welcome_body">فرمان صدای شما را روی همین گوشی به متن تبدیل می‌کند. صدا ضبط نمی‌شود و جایی فرستاده نمی‌شود.</string>
@@ -114,7 +119,7 @@
     <string name="settings_title">تنظیمات</string>
     <string name="settings_commands">فرمان‌ها</string>
     <string name="confirm_calls">تأیید پیش از تماس</string>
-    <string name="confirm_calls_body">اگر خاموش باشد، تماس بدون پرسیدن گرفته می‌شود. پیام‌ها همیشه تأیید می‌خواهند.</string>
+    <string name="confirm_calls_body">اگر خاموش باشد، تماس بدون پرسیدن گرفته می‌شود. پیام‌ها همیشه تأیید می‌خواهند. اگر برنامهٔ دیگری فرمان را باز کند، برای تماس هم باید دکمه را بزنید.</string>
     <string name="spoken_replies">جواب صوتی</string>
     <string name="spoken_replies_body">سؤال‌ها و نتیجه‌ها با صدا هم گفته می‌شوند.</string>
     <string name="spoken_replies_missing">روی این گوشی صدای فارسی آفلاین نصب نیست؛ جواب‌ها فقط نوشته می‌شوند.</string>
@@ -137,7 +142,7 @@
     <string name="ac_cooler_alias">کولر</string>
     <string name="ac_method_infrared">فروسرخ گوشی</string>
     <string name="ac_method_infrared_body">مثل کنترل کولر، روبه‌روی دستگاه.</string>
-    <string name="ac_method_infrared_missing">این گوشی فرستندهٔ فروسرخ ندارد.</string>
+    <string name="ac_method_infrared_missing">این گوشی فرستندهٔ فروسرخ ندارد. یک فرستندهٔ فروسرخ وای‌فای کنار کولر بگذارید و از راه Home Assistant یا وب‌هوک وصلش کنید. کولر بدون کنترل، کلید هوشمند لازم دارد.</string>
     <string name="ac_method_ha">Home Assistant</string>
     <string name="ac_method_ha_body">از راه کولری که در Home Assistant دارید.</string>
     <string name="ac_method_webhook">وب‌هوک</string>
@@ -196,6 +201,22 @@
     <string name="device_delete">حذف وسیله</string>
     <string name="device_delete_question">«%1$s» حذف شود؟</string>
 
+    <string name="backup_title">نگه‌داشتن تنظیمات خانه</string>
+    <string name="backup_body">با پاک کردن برنامه یا عوض کردن گوشی، تنظیمات کولر و وسایل از دست می‌رود. می‌توانید آن را در یک فایل نگه دارید و بعد برگردانید.</string>
+    <string name="backup_save">ذخیره در فایل</string>
+    <string name="backup_open">برگرداندن از فایل</string>
+    <string name="backup_warning">مارک کولر، وسایل خانه و نشانی‌ها در فایل نوشته می‌شوند. توکن Home Assistant نوشته نمی‌شود و بعداً باید دوباره واردش کنید. نشانی وب‌هوک ممکن است رمز داخلش داشته باشد؛ فایل را جای امن نگه دارید و به کسی ندهید.</string>
+    <string name="backup_choose_place">انتخاب جای فایل</string>
+    <string name="backup_replace">در این فایل %1$s وسیله هست. تنظیمات فعلی کولر و وسایل خانه پاک شود و تنظیمات فایل جایش بیاید؟ فقط فایلی را بپذیرید که خودتان ذخیره کرده‌اید.</string>
+    <string name="backup_replace_yes">جایگزین کن</string>
+    <string name="backup_saved">فایل ذخیره شد. توکن Home Assistant در آن نیست.</string>
+    <string name="backup_restored">تنظیمات خانه برگشت.</string>
+    <string name="backup_restored_token">تنظیمات خانه برگشت. حالا توکن Home Assistant را دوباره وارد کنید.</string>
+    <string name="backup_not_saved">فایل ذخیره نشد. جای دیگری را انتخاب کنید.</string>
+    <string name="backup_not_read">فایل خوانده نشد. دوباره امتحان کنید.</string>
+    <string name="backup_not_ours">این فایل، تنظیمات خانهٔ فرمان نیست یا خراب شده است. چیزی عوض نشد.</string>
+    <string name="backup_no_picker">این گوشی برنامه‌ای برای انتخاب فایل ندارد.</string>
+
     <!-- Help -->
     <string name="help_title">چه چیزهایی می‌شود گفت</string>
     <string name="help_intro">لازم نیست جمله‌ها دقیقاً همین باشند. چند فرمان را هم می‌شود پشت سر هم گفت: «چراغ رو خاموش کن و ساعت ۷ بیدارم کن».</string>
@@ -217,7 +238,10 @@
         <item>ساعت ۷ صبح بیدارم کن</item>
         <item>شنبه‌ها ساعت شش و نیم زنگ بذار</item>
         <item>ده دقیقه تایمر بذار</item>
+        <item>شنبه ساعت هفت بیدارم کن</item>
         <item>یادم بنداز پس‌فردا ساعت ۵ عصر برم دکتر</item>
+        <item>یادم بنداز ۱۵ دی ساعت ۵ برم دکتر</item>
+        <item>سه روز دیگه یادم بنداز قبض رو بدم</item>
         <item>زنگ‌هامو نشون بده</item>
         <item>ساعت چنده؟</item>
         <item>امروز چندمه؟</item>

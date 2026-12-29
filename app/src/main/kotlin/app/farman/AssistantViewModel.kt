@@ -26,13 +26,13 @@ class AssistantViewModel(private val graph: AppGraph) : ViewModel() {
     /** Null until read from disk. */
     val settings: StateFlow<Settings?> = store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val _listenRequests = Channel<Unit>(Channel.CONFLATED)
+    private val _listenRequests = Channel<Boolean>(Channel.CONFLATED)
 
-    /** Requests from the tile, the widget and so on, each delivered once. */
+    /** Requests from the tile, the widget and so on, each delivered once; true if surely made by the user. */
     val listenRequests = _listenRequests.receiveAsFlow()
 
-    fun requestListening() {
-        _listenRequests.trySend(Unit)
+    fun requestListening(byUser: Boolean) {
+        _listenRequests.trySend(byUser)
     }
 
     fun update(transform: (Settings) -> Settings) {

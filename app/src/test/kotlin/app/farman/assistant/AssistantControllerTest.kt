@@ -1,5 +1,6 @@
 package app.farman.assistant
 
+import app.farman.actions.JoinedContact
 import app.farman.assistant.AssistantController.Companion.SHORT_ABSENCE_MS
 import app.farman.assistant.AssistantController.Companion.TAP_GUARD_MS
 import app.farman.core.ActionResult
@@ -52,6 +53,8 @@ class AssistantControllerTest {
     private var screenReader = false
     private var phoneInUse = false
     private var spokenReplies = true
+    private var joined = emptyList<JoinedContact>()
+    private val emergency = Command.Call(Recipient.Number("115"))
 
     private fun action(command: Command) = actions.getOrPut(command) {
         FakeAction("summary", needsConfirmation = command is Command.Call || command is Command.SendMessage)
@@ -64,6 +67,8 @@ class AssistantControllerTest {
         screenReaderOn = { screenReader },
         phoneInUse = { phoneInUse },
         hints = { listOf("علی") },
+        joinedContacts = { _, _ -> joined },
+        isEmergency = { it == emergency },
         clock = { currentTime },
     )
 
@@ -732,5 +737,107 @@ class AssistantControllerTest {
         assertEquals(listOf("lamp", "blah"), c.history.value.map { it.text })
         c.dismiss()
         assertEquals(AssistantState(), c.state.value)
+    }
+
+    // --- opened by another app
+
+    private fun TestScope.strangeCommand(c: AssistantController, text: String) {
+        assertTrue(c.startListening(byUser = false))
+        runCurrent()
+        hear(text)
+        settle()
+    }
+
+    @Test fun aCallNotStartedByTheUserNeedsATapEvenWithConfirmationOff() = runTest {
+        actions[ali] = FakeAction("call Ali", needsConfirmation = false)
+        val c = controller()
+        strangeCommand(c, "call")
+        val question = c.at<Phase.Confirm>()
+        assertTrue(question.byTouch)
+        assertFalse("a played yes must not count", speech.isListening)
+        assertEquals(1, speech.listenCount)
+        settle(60_000)
+        assertEquals(0, action(ali).runs)
+        assertEquals(Voice.WAITING, c.at<Phase.Confirm>().voice)
+        c.confirm(question.id); runCurrent()
+        assertEquals(1, action(ali).runs)
+    }
+
+    @Test fun aMessageNotStartedByTheUserNeedsATap() = runTest {
+        for (asks in listOf(true, false)) {
+            actions[message] = FakeAction("message", needsConfirmation = asks)
+            val c = controller()
+            strangeCommand(c, "message")
+            assertTrue(c.at<Phase.Confirm>().byTouch)
+            assertFalse(speech.isListening)
+            c.reject(c.at<Phase.Confirm>().id); runCurrent()
+            assertEquals(0, action(message).runs)
+        }
+    }
+
+    @Test fun theUsersOwnCallFollowsTheSetting() = runTest {
+        actions[ali] = FakeAction("call Ali", needsConfirmation = false)
+        val c = controller()
+        command(c, "call")
+        assertEquals(1, action(ali).runs)
+        // The next turn is judged by itself, not by how the app was once opened.
+        strangeCommand(c, "call")
+        assertTrue(c.phase is Phase.Confirm)
+        c.cancel()
+        c.submit("call"); runCurrent()
+        assertEquals(2, action(ali).runs)
+    }
+
+    @Test fun otherCommandsAndEmergencyCallsAreNotHeldUp() = runTest {
+        actions[emergency] = FakeAction("dialler", needsConfirmation = false)
+        parser.known["115"] = listOf(emergency)
+        val c = controller()
+        strangeCommand(c, "lamp")
+        assertEquals(1, action(lamp).runs)
+        strangeCommand(c, "115")
+        assertEquals(1, action(emergency).runs)
+    }
+
+    // --- "علی و سارا" as one contact
+
+    private val family = Command.Call(Recipient.Name("علی و سارا"))
+    private val sara = Command.Call(Recipient.Name("سارا"))
+
+    private fun familyIsSaved(sure: Boolean) {
+        parser.known["family"] = listOf(lamp, ali, sara, torch)
+        joined = listOf(JoinedContact(1, 3, "علی و سارا", listOf("علی", "سارا"), family, sure))
+        for (call in listOf(ali, sara, family)) actions[call] = FakeAction("call", needsConfirmation = true)
+    }
+
+    @Test fun aContactWithBothNamesIsCalledOnce() = runTest {
+        familyIsSaved(sure = true)
+        val c = controller()
+        c.submit("family"); settle(1_500)
+        assertEquals(Step(2, 3), c.state.value.step)
+        assertTrue(c.phase is Phase.Confirm)
+        assertEquals(listOf(lamp, family), handler.prepared)
+    }
+
+    @Test fun oneContactOrSeveralIsAskedBeforeAnythingRuns() = runTest {
+        familyIsSaved(sure = false)
+        val c = controller()
+        command(c, "family")
+        assertEquals("علی و سارا: one or several?", c.at<Phase.Choose>().prompt)
+        assertTrue(handler.prepared.isEmpty())
+        hear("جدا"); settle(1_500)
+        assertEquals(Step(2, 4), c.state.value.step)
+        assertEquals(listOf(lamp, ali), handler.prepared)
+        c.cancel()
+
+        command(c, "family")
+        hear("یک مخاطب."); settle(1_500)
+        assertEquals(listOf(lamp, family), handler.prepared.drop(2))
+        c.cancel()
+
+        command(c, "family")
+        c.reject(c.at<Phase.Choose>().id); runCurrent()
+        assertEquals(Phase.Idle, c.phase)
+        assertEquals(listOf(OutcomeStatus.CANCELLED), c.outcomes)
+        assertEquals(4, handler.prepared.size)
     }
 }

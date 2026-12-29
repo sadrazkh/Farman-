@@ -16,9 +16,9 @@ data class PhoneOptions(val confirmCalls: Boolean = true)
  */
 class PhoneCommandHandler internal constructor(
     context: Context,
-    rank: (query: String, names: List<String>) -> List<Pair<Int, Double>>,
+    private val rank: (query: String, names: List<String>) -> List<Pair<Int, Double>>,
     options: suspend () -> PhoneOptions,
-    phoneBook: PhoneBook,
+    private val phoneBook: PhoneBook,
     sms: SmsGateway,
     now: () -> ZonedDateTime,
 ) : CommandHandler {
@@ -42,6 +42,13 @@ class PhoneCommandHandler internal constructor(
 
     override fun canHandle(command: Command): Boolean =
         command !is Command.AirConditioner && command !is Command.Device && command !is Command.Unknown
+
+    /** Contacts whose own name holds an "و" and was therefore taken for several people. Empty without contacts access. */
+    suspend fun joinedContacts(commands: List<Command>, spoken: String): List<JoinedContact> =
+        if (commands.size < 2) emptyList() else joinedContacts(commands, spoken, phoneBook.people(), rank)
+
+    /** Such a call only opens the dialler. */
+    fun isEmergency(command: Command): Boolean = command is Command.Call && people.isEmergency(command.who)
 
     override fun permissionNotAnswered() = people.permissionNotAnswered()
 

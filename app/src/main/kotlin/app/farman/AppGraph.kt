@@ -6,11 +6,13 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.view.accessibility.AccessibilityManager
 import app.farman.actions.ContactSource
+import app.farman.actions.JoinedContact
 import app.farman.actions.PhoneCommandHandler
 import app.farman.actions.PhoneOptions
 import app.farman.assistant.AssistantController
 import app.farman.assistant.AssistantTexts
 import app.farman.assistant.Speaker
+import app.farman.core.Command
 import app.farman.core.CommandHandler
 import app.farman.core.CommandParser
 import app.farman.core.HomeConfigStore
@@ -42,6 +44,8 @@ class AppGraph(
     /** For work that must outlive a screen. */
     val processScope: CoroutineScope,
     private val contactNames: suspend () -> List<String> = { emptyList() },
+    private val joinedContacts: suspend (List<Command>, String) -> List<JoinedContact> = { _, _ -> emptyList() },
+    private val isEmergency: (Command) -> Boolean = { false },
     private val microphoneAllowed: () -> Boolean = { true },
     private val screenReaderOn: () -> Boolean = { false },
     private val phoneInUse: () -> Boolean = { false },
@@ -58,6 +62,8 @@ class AppGraph(
             screenReaderOn = screenReaderOn,
             phoneInUse = phoneInUse,
             hints = ::hints,
+            joinedContacts = joinedContacts,
+            isEmergency = isEmergency,
         )
     }
 
@@ -112,6 +118,8 @@ class AppGraph(
                 texts = context.assistantTexts(),
                 processScope = scope,
                 contactNames = { contacts.names(MAX_HINTS) },
+                joinedContacts = phone::joinedContacts,
+                isEmergency = phone::isEmergency,
                 microphoneAllowed = {
                     context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                 },
@@ -141,6 +149,9 @@ class AppGraph(
                 unclearYesNo = getString(R.string.say_unclear_yes_no),
                 unclearChoice = getString(R.string.say_unclear_choice),
                 continueQuestion = getString(R.string.say_continue),
+                oneOrSeveral = getString(R.string.one_or_several),
+                oneContact = getString(R.string.one_contact),
+                separateContacts = getString(R.string.separate_contacts),
             )
         }
     }

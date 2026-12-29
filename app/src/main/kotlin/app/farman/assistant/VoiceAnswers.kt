@@ -26,6 +26,9 @@ object VoiceAnswers {
     )
     private val choiceFiller = words("شماره گزینه نفر همون همان اون آن به با رو را همین لطفا باشه خب مورد")
 
+    /** Said before the choice itself: "بله هر هفته", "فقط یک بار". */
+    private val lead = words("آره اره آری بله بلی اوهوم اوکی اکی باشه حتما درسته فقط")
+
     /** True for agreement, false for refusal, null when unclear. */
     fun yesNo(text: String): Boolean? {
         val said = tokens(text)
@@ -55,7 +58,7 @@ object VoiceAnswers {
         if (said.isEmpty()) return null
         // "Did you mean this one?"
         if (options.size == 1) yesNo(text)?.let { return if (it) 0 else NONE }
-        val wanted = said.filterNot { it in choiceFiller }.ifEmpty { return null }
+        val wanted = said.filterNot { it in choiceFiller }.dropWhile { it in lead }.ifEmpty { return null }
         val matches = options.indices.filter { i ->
             val known = tokens(options[i].label + " " + options[i].detail.orEmpty())
             wanted.all { it in known }
@@ -85,7 +88,9 @@ object VoiceAnswers {
             else -> out.append(if (c.isLetterOrDigit()) c else ' ')
         }
         return " $out ".replace(Regex("\\s+"), " ")
-            .replace(" بی خیال", " بیخیال").replace(" نمی خوا", " نمیخوا")
+            .replace(" بی خیال", " بیخیال").replace(" نمی خوا", " نمیخوا").replace(" پس فردا", " پسفردا")
+            .replace(" هرروز ", " هر روز ").replace(" هرهفته ", " هر هفته ")
+            .replace(Regex(" (یه بار|یهبار|یکبار) "), " یک بار ")
             .trim()
     }
 }

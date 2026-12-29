@@ -115,17 +115,17 @@ fun FarmanRoot(viewModel: AssistantViewModel, home: HomeViewModel, speaker: Spea
         dialog.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
     }
 
-    fun listen() {
+    fun listen(byUser: Boolean = true) {
         if (context.granted(Manifest.permission.RECORD_AUDIO)) {
             screen = Screen.MAIN
-            assistant.startListening()
+            assistant.startListening(byUser)
         } else if (assistant.state.value.phase == Phase.Idle) {
             screen = Screen.MICROPHONE
         }
     }
 
-    val currentListen by rememberUpdatedState(::listen)
-    LaunchedEffect(viewModel) { viewModel.listenRequests.collect { currentListen() } }
+    val currentListen by rememberUpdatedState<(Boolean) -> Unit> { listen(it) }
+    LaunchedEffect(viewModel) { viewModel.listenRequests.collect { currentListen(it) } }
 
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
         if (context.granted(Manifest.permission.RECORD_AUDIO)) viewModel.warmUp()
@@ -158,7 +158,7 @@ fun FarmanRoot(viewModel: AssistantViewModel, home: HomeViewModel, speaker: Spea
 
     val actions = remember(assistant, dialog) {
         object : MainActions {
-            override fun startListening() = currentListen()
+            override fun startListening() = currentListen(true)
             override fun finishListening() = assistant.finishListening()
             override fun answerByVoice(id: Long) {
                 if (context.granted(Manifest.permission.RECORD_AUDIO)) return assistant.answerByVoice(id)
