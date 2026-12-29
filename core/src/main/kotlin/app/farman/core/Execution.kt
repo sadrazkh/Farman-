@@ -18,8 +18,15 @@ sealed interface Preparation {
     /** More than one match, e.g. two contacts called Ali. The chosen option's command is prepared next. */
     data class Choose(val prompt: String, val options: List<Option>) : Preparation
 
-    /** Something is missing, e.g. the SMS text. The user's answer (voice or typed) goes through [complete]. */
-    data class NeedsInput(val prompt: String, val complete: (String) -> Command) : Preparation
+    /**
+     * Something is missing, e.g. the SMS text. The user's answer (voice or typed) goes through [complete].
+     * [aboutPerson] when a contact's name is expected, so that names are listened for.
+     */
+    data class NeedsInput(
+        val prompt: String,
+        val aboutPerson: Boolean = false,
+        val complete: (String) -> Command,
+    ) : Preparation
 
     /** [message] is Persian and says what the user can do about it. */
     data class Failed(val message: String) : Preparation

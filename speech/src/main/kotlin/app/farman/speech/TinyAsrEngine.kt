@@ -186,7 +186,7 @@ class TinyAsrEngine internal constructor(
                 emit(SpeechEvent.Partial(text))
             }
             if (text.isNotEmpty()) {
-                val pause = pauseAfter(text).let { if (freeText) maxOf(it, Pause.USUAL) else it }
+                val pause = pauseAfter(text).let { if (freeText) maxOf(it, Pause.MESSAGE) else it }
                 if (session.quiet() >= pause) break
             }
             if (text.isEmpty() && heard >= SILENT_SECONDS * SAMPLE_RATE) return NOTHING_HEARD

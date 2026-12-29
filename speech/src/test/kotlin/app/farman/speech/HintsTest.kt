@@ -1,19 +1,30 @@
 package app.farman.speech
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HintsTest {
-    @Test fun `hints are kept apart, cleaned and in order`() {
+    private fun lines(vararg hints: String) = phrases(hints.toList()).lines()
+
+    @Test fun `hints follow the words of commands, cleaned, once, with last names on their own`() {
+        val commands = lines("تایمر") // is one itself
+        assertTrue("زنگ بزن" in commands && commands.count { it == "تایمر" } == 1)
         assertEquals(
-            "علی رضایی | مریم | تلگرام",
-            contextText(listOf(" علی \n رضایی", "", "مریم", "مریم ", "|تلگرام|")),
+            commands + listOf("علی رضایی", "مریم", "گلناز ملک زاده", "رضایی", "زاده"),
+            lines(" علی \n رضایی", "", "مریم", "مریم ", "تایمر", "گلناز ملک زاده"),
         )
-        assertEquals("", contextText(emptyList()))
     }
 
-    @Test fun `the first hundred win`() {
-        assertEquals((1..100).joinToString(" | "), contextText((1..5000).map(Int::toString)))
+    @Test fun `without hints nothing is made likelier`() {
+        assertEquals("", phrases(emptyList()))
+        assertEquals("", phrases(listOf(" ")))
+    }
+
+    @Test fun `no more than TinyASR takes, the first hints before the last ones and before last names`() {
+        val all = phrases((1..5000).map { "a$it b$it" }).lines()
+        assertEquals(64, all.size)
+        assertTrue("a1 b1" in all && "b1" !in all)
     }
 
     @Test fun `level goes from silence to loud speech`() {

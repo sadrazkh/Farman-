@@ -45,12 +45,12 @@ class TinyAsrEngineTest {
      * push [silentAfter].
      */
     private inner class Fake(val script: Map<Int, String>, val silentAfter: Int = Int.MAX_VALUE) : Recognizer {
-        var context = ""
+        var phrases = ""
         var pushes = 0
         var sessionsClosed = 0
         var closed = 0
-        override fun open(context: String) = object : Recognizer.Session {
-            init { this@Fake.context = context }
+        override fun open(phrases: String) = object : Recognizer.Session {
+            init { this@Fake.phrases = phrases }
             override fun push(pcm: ShortArray, count: Int) = script[++pushes] ?: "[]"
             override fun quiet() = maxOf(0, pushes - silentAfter) / 10f
             override fun finish() = script[0] ?: "[]"
@@ -97,7 +97,7 @@ class TinyAsrEngineTest {
             events.withoutLevels(),
         )
         assertEquals(9, events.count { it is SpeechEvent.Level })
-        assertEquals("کولر | علی رضایی", fake.context)
+        assertEquals(listOf("کولر", "علی رضایی", "رضایی"), fake.phrases.lines().takeLast(3))
         assertEquals(1 to 1, input.closed to fake.sessionsClosed)
     }
 
@@ -114,19 +114,20 @@ class TinyAsrEngineTest {
     @Test fun `the silence that ends the turn depends on what was said`() = run {
         val hints = listOf("کولر")
         assertEquals(8, waited("کولر رو روشن کن", hints))
-        assertEquals(16, waited("به مریم بگو دیر می‌رسم", hints))
+        assertEquals(16, waited("زنگ بزن به مامان", hints))
+        assertEquals(20, waited("به مریم بگو دیر می‌رسم", hints))
         assertEquals(24, waited("به مریم بگو", hints))
     }
 
     @Test fun `without hints the text may be a message and a command in it ends nothing early`() = run {
-        assertEquals(16, waited("کولر رو روشن کن", emptyList()))
+        assertEquals(20, waited("کولر رو روشن کن", emptyList()))
         assertEquals(24, waited("کولر رو روشن کن و", emptyList()))
     }
 
     @Test fun `speaking on starts the silence again`() = run {
         val fake = object : Recognizer {
             var pushes = 0
-            override fun open(context: String) = object : Recognizer.Session {
+            override fun open(phrases: String) = object : Recognizer.Session {
                 override fun push(pcm: ShortArray, count: Int) = when (++pushes) {
                     2 -> "[${partial(listOf("کولر", "رو", "روشن", "کن"), emptyList())}]"
                     12 -> "[${partial(listOf("کولر", "رو", "روشن", "کن", "و"), emptyList())}]"

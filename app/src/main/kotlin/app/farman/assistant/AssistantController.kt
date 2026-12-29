@@ -77,7 +77,7 @@ class AssistantController(
     fun startListening(): Boolean = begin(Phase.LoadingModel) {
         if (!microphoneAllowed()) return@begin notice(texts.microphoneMissing)
         if (!loadModel()) return@begin notice(modelError())
-        val words = safely(emptyList()) { withTimeoutOrNull(HINTS_TIMEOUT_MS) { hints() }.orEmpty() }
+        val words = expectedWords()
         if (!foreground.value) return@begin
         setPhase(Phase.Listening)
         when (val heard = listenOnce(words)) {
@@ -86,6 +86,9 @@ class AssistantController(
             Heard.Nothing -> if (foreground.value) notice(texts.nothingHeard)
         }
     }
+
+    private suspend fun expectedWords() =
+        safely(emptyList()) { withTimeoutOrNull(HINTS_TIMEOUT_MS) { hints() }.orEmpty() }
 
     /** Typed text: a new command when idle, otherwise the answer to the open question. */
     fun submit(text: String): Boolean {
@@ -287,6 +290,7 @@ class AssistantController(
                                 else -> Reply.Text(VoiceAnswers.withoutFullStop(said.text))
                             }
                         },
+                        hints = if (next.aboutPerson && byVoice) expectedWords() else emptyList(),
                     ) { id -> Phase.Input(id, next.prompt) }
                     val text = (reply as? Reply.Text)?.text ?: return cancelled()
                     current = safely(null) { next.complete(text) } ?: return failure(texts.failed)

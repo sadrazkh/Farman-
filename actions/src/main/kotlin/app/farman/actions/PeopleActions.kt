@@ -183,7 +183,7 @@ internal class PeopleActions(
         }
     }
 
-    private fun askWho(prompt: String, command: (Recipient) -> Command) = Preparation.NeedsInput(prompt) { answer ->
+    private fun askWho(prompt: String, command: (Recipient) -> Command) = Preparation.NeedsInput(prompt, aboutPerson = true) { answer ->
         val isNumber = answer.none(Char::isLetter) && PhoneNumbers.isPlausible(answer)
         command(if (isNumber) Recipient.Number(PhoneNumbers.dialable(answer)) else Recipient.Name(answer.trim()))
     }

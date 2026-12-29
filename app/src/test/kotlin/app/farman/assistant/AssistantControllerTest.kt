@@ -458,6 +458,25 @@ class AssistantControllerTest {
         assertEquals("لغو", c.at<Phase.Confirm>().message)
     }
 
+    @Test fun namesAreExpectedOnlyWhenAskingForAPerson() = runTest {
+        val message = Command.SendMessage(Recipient.Name(""), null)
+        parser.known["sms"] = listOf(message)
+        prepare = { command ->
+            when {
+                command == message -> Preparation.NeedsInput("به کی؟", aboutPerson = true) { message.copy(who = Recipient.Name(it)) }
+                (command as Command.SendMessage).body == null -> Preparation.NeedsInput("متن؟") { command.copy(body = it) }
+                else -> Preparation.Ready(action(command))
+            }
+        }
+        val c = controller()
+        command(c, "sms")
+        assertEquals(listOf("علی"), speech.lastHints)
+        hear("علی")
+        assertEquals("متن؟", c.at<Phase.Input>().prompt)
+        assertEquals(emptyList<String>(), speech.lastHints)
+        c.cancel()
+    }
+
     @Test fun commandsRunInOrder() = runTest {
         val order = mutableListOf<Command>()
         for (x in listOf(torch, ali, lamp)) actions[x] = FakeAction("s", x == ali) { order += x }

@@ -8,8 +8,11 @@ internal object Pause {
     /** After a whole command: "کولر رو روشن کن". */
     const val DONE = 0.8f
 
-    /** Anything else, also inside a message. */
+    /** Anything else: "زنگ بزن" (to whom?), "ساعت هفت". */
     const val USUAL = 1.6f
+
+    /** Inside a message, where people stop to think. */
+    const val MESSAGE = 2f
 
     /** After a word that expects another: "به", "که", "بگو". No silence is waited out longer than this. */
     const val OPEN = 2.4f
@@ -22,6 +25,7 @@ internal fun pauseAfter(text: String): Float {
         .filter { it.isNotEmpty() }
     return when {
         words.isEmpty() -> Pause.USUAL
+        words.any { it in MESSAGE } -> if (words.last() in EXPECTS_MORE) Pause.OPEN else Pause.MESSAGE
         // "گالری رو" expects a verb, "باز کن گالری رو" has had it
         words.last() in OBJECT_MARKS && words.any { it in VERBS } -> Pause.USUAL
         words.last() in EXPECTS_MORE -> Pause.OPEN
@@ -32,8 +36,7 @@ internal fun pauseAfter(text: String): Float {
 
 /**
  * Only what cannot well go on: an object, then its verb. Where the verb may come first ("زنگ بزن به مامان", "تایمر
- * بذار برای ده دقیقه") the missing part must have been said. Never where free text follows: messages, reminders,
- * searches.
+ * بذار برای ده دقیقه") the missing part must have been said. Never where free text follows: reminders, searches.
  */
 private fun isWholeCommand(words: List<String>): Boolean {
     if (words.size < 2 || words.any { it in FREE_TEXT }) return false
@@ -60,7 +63,8 @@ private val EXPECTS_MORE = words("به با از که و رو را روی تو �
 private val OBJECT_MARKS = words("رو را")
 private val PERSON_MARKS = words("به با")
 private val FILLERS = words("یه یک لطفا لطفاً حالا الان خب")
-private val FREE_TEXT = words("بگو بنویس پیام پیامک پیامی اس‌ام‌اس بفرست یادم یادآوری سرچ جستجو گوگل")
+private val MESSAGE = words("بگو بنویس پیام پیامک پیامی اس‌ام‌اس بفرست")
+private val FREE_TEXT = words("یادم یادآوری سرچ جستجو گوگل")
 private val QUESTIONS = words("چنده چندمه")
 private val UNITS = words("درجه درصد")
 private val VERBS = words("کن بگیر بزن بذار بزار بده ببند")

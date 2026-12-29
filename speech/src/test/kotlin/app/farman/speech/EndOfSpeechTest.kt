@@ -31,10 +31,15 @@ class EndOfSpeechTest {
         "بله", "نه", "",
     )
 
-    @Test fun `messages, reminders and searches never end early`() = check(
-        Pause.USUAL,
+    @Test fun `messages get time to think, whatever they say`() = check(
+        Pause.MESSAGE,
         "به مریم بگو کولر رو روشن کن", "به علی پیام بده به من زنگ بزن", "تو واتساپ به زهرا بنویس در رو باز کن",
-        "به مریم پیامک بده", "یادم بنداز چراغ رو خاموش کن", "تو گوگل سرچ کن",
+        "به مریم پیامک بده", "به مریم پیامک بده که دیر می‌رسم",
+    )
+
+    @Test fun `reminders and searches never end early`() = check(
+        Pause.USUAL,
+        "یادم بنداز چراغ رو خاموش کن", "تو گوگل سرچ کن",
         // "بگو" misheard
         "به مریم بگه در رو باز کن",
     )

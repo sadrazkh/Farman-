@@ -32,7 +32,7 @@ internal class TinyAsrRecognizer(asr: File, vad: File, threads: Int, private val
     override fun close() = NativeAsr.free(models)
 
     private companion object {
-        /** TinyASR's own is 1.3. Higher gets more commands right in noise; at 3 it hears them where nobody said them. */
+        /** TinyASR's own is 1.3. 2 gets more commands right in noise; 3 does worse again, most of all when others talk. */
         const val PHRASE_SCORE = 2f
     }
 }
