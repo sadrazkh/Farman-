@@ -19,8 +19,10 @@ import android.provider.Settings
 import android.view.KeyEvent
 import app.farman.core.ActionResult
 import app.farman.core.Command
+import app.farman.core.Day
 import app.farman.core.LevelChange
 import app.farman.core.MediaAction
+import app.farman.core.Option
 import app.farman.core.Preparation
 import app.farman.core.Question
 import app.farman.core.SettingsPage
@@ -42,33 +44,114 @@ internal class DeviceActions(private val context: Context, private val now: () -
             return Preparation.Failed("این ساعت درست نیست؛ ساعت زنگ را دوباره بگویید.")
         }
         val at = LocalTime.of(command.hour, command.minute)
-        val days = command.days.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet()
-        if (days.isNotEmpty()) return weeklyAlarm(at, days, command.label)
-
         val current = now()
+        val days = command.days.filter { it in Calendar.SUNDAY..Calendar.SATURDAY }.toSet()
+        if (days.isNotEmpty()) return weeklyAlarm(current, at, days, command.label, command.dayOffset ?: 0)
+
         val rings = nextRing(current, at)
-        val meant = command.dayOffset?.let { current.toLocalDate().plusDays(it.toLong()) } ?: rings
+        val named = when (val found = findDay(current, command.dayOffset, command.day, at)) {
+            is DayFound.On -> found.date
+            is DayFound.Not -> return Preparation.Failed(found.message)
+            is DayFound.OneOf -> return whichDay(current, found.dates) { command.copy(dayOffset = null, day = it) }
+        }
+        val meant = named ?: rings
         if (meant < rings) return Preparation.Failed(PAST)
         if (meant > rings) return calendarInsteadOfAlarm(current, meant, at, command.label)
-        return clockAlarm(current, meant, at, command.label) ?: Preparation.Failed(NO_CLOCK)
+        return clockAlarm(current, meant, at, command.label, command.day != null) ?: Preparation.Failed(NO_CLOCK)
     }
 
-    private fun weeklyAlarm(at: LocalTime, days: Set<Int>, label: String?): Preparation {
+    private sealed interface DayFound {
+        /** Null when no day was named. */
+        class On(val date: LocalDate?) : DayFound
+        class OneOf(val dates: List<LocalDate>) : DayFound
+        class Not(val message: String) : DayFound
+    }
+
+    private fun findDay(current: ZonedDateTime, offset: Int?, day: Day?, at: LocalTime?): DayFound {
+        val today = current.toLocalDate()
+        if (day == null) return DayFound.On(offset?.let { today.plusDays(it.toLong()) })
+        return when (day) {
+            is Day.Weekday -> {
+                val dates = Days.weekday(day, today, todayIsOver = at != null && nextRing(current, at) > today)
+                dates.singleOrNull()?.let(DayFound::On) ?: DayFound.OneOf(dates)
+            }
+            is Day.Jalali -> {
+                val year = day.year ?: Days.nextYear(day, today)
+                val date = JalaliDate(year, day.month, day.day).toLocalDate()
+                    ?: return DayFound.Not("اسفند ${PersianText.number(year)} بیست و نه روز است؛ روز را دوباره بگویید.")
+                val name = PersianText.date(date)
+                when {
+                    date < today -> DayFound.Not("$name گذشته است؛ روز را دوباره بگویید.")
+                    day.weekday != null && Days.calendarNumber(date) != day.weekday ->
+                        DayFound.Not("روز هفته و تاریخ با هم نمی‌خوانند: $name. دوباره بگویید.")
+                    else -> DayFound.On(date)
+                }
+            }
+        }
+    }
+
+    /** The options hold a full date, so that they still mean the same after midnight. */
+    private fun whichDay(current: ZonedDateTime, dates: List<LocalDate>, command: (Day) -> Command): Preparation {
+        val nextWeek = Days.startOfNextWeek(current.toLocalDate())
+        val options = dates.map {
+            val offset = ChronoUnit.DAYS.between(current.toLocalDate(), it)
+            val jalali = JalaliDate.from(it)
+            val label =
+                if (offset <= 2) "${dayName(current, it)}، ${PersianText.weekday(it)}"
+                else "${PersianText.weekday(it)}، ${PersianText.dayAndMonth(it)}"
+            Option(label, if (it < nextWeek) "همین هفته" else "هفتهٔ بعد", command(Day.Jalali(jalali.day, jalali.month, jalali.year)))
+        }
+        return Preparation.Choose("کدام ${PersianText.weekday(dates[0])}؟", options)
+    }
+
+    /** Day and time of an alarm or reminder, to tell the readings of an unclear sentence apart. */
+    fun describe(command: Command): String? {
+        val current = now()
+        fun text(hour: Int?, minute: Int?, offset: Int?, day: Day?): String? {
+            val at = if (hour in 0..23) LocalTime.of(hour!!, minute?.takeIf { it in 0..59 } ?: 0) else null
+            val date = (findDay(current, offset, day, at) as? DayFound.On)?.date
+            return listOfNotNull(
+                date?.let { PersianText.weekday(it) + "، " + PersianText.dayAndMonth(it) },
+                at?.let { "ساعت ${PersianText.time(it.hour, it.minute)}" },
+            ).joinToString("، ").ifEmpty { null }
+        }
+        return when (command) {
+            is Command.SetAlarm ->
+                if (command.days.isEmpty()) text(command.hour, command.minute, command.dayOffset, command.day)
+                else listOfNotNull(
+                    PersianText.weekdays(command.days).takeIf { command.days.size < 7 }, text(command.hour, command.minute, null, null),
+                ).joinToString("، ")
+            is Command.Remind -> text(command.hour, command.minute, command.dayOffset, command.day)
+            else -> null
+        }
+    }
+
+    /** [from] is the first day it should ring, counted from today; clock apps start at once. */
+    private fun weeklyAlarm(current: ZonedDateTime, at: LocalTime, days: Set<Int>, label: String?, from: Int): Preparation {
         val intent = alarmIntent(at, label).putExtra(AlarmClock.EXTRA_DAYS, ArrayList(days.sorted()))
         if (!screens.canOpen(intent)) return Preparation.Failed(NO_CLOCK)
         val time = PersianText.time(at.hour, at.minute)
-        val summary = listOfNotNull("زنگ ساعت $time", PersianText.weekdays(days), label?.let { "برای «$it»" })
-        return ready(summary.joinToString("، ")) {
+        val summary = listOfNotNull("زنگ ساعت $time", PersianText.weekdays(days), label?.let { "برای «$it»" }).joinToString("، ")
+        val today = current.toLocalDate()
+        val first = generateSequence(nextRing(current, at)) { it.plusDays(1) }.first { Days.calendarNumber(it) in days }
+        val early = first < today.plusDays(from.toLong())
+        val warning =
+            if (early) "برنامهٔ ساعت این زنگ را از ${dayName(current, first)} شروع می‌کند، نه از ${dayName(current, today.plusDays(from.toLong()))}. "
+            else ""
+        return ready(warning + summary + if (early) "؛ گذاشته شود؟" else "", needsConfirmation = early) {
             if (screens.open(intent)) done("زنگ ساعت $time به برنامهٔ ساعت سپرده شد.") else failed(NO_CLOCK)
         }
     }
 
     /** A one-time alarm that rings on [day], which must be the day of [nextRing]. Null without a clock app. */
-    private fun clockAlarm(current: ZonedDateTime, day: LocalDate, at: LocalTime, label: String?): Preparation? {
+    private fun clockAlarm(
+        current: ZonedDateTime, day: LocalDate, at: LocalTime, label: String?, withWeekday: Boolean,
+    ): Preparation? {
         val intent = alarmIntent(at, label)
         if (!screens.canOpen(intent)) return null
         val time = PersianText.time(at.hour, at.minute)
-        val summary = listOfNotNull("زنگ ساعت $time", dayName(current, day), label?.let { "برای «$it»" })
+        val weekday = PersianText.weekday(day).takeIf { withWeekday }
+        val summary = listOfNotNull("زنگ ساعت $time", dayName(current, day), weekday, label?.let { "برای «$it»" })
         return ready(summary.joinToString("، ")) {
             val ranAt = now()
             when {
@@ -120,7 +203,7 @@ internal class DeviceActions(private val context: Context, private val now: () -
             if (tomorrow && current.hour < 4) " اگر منظورتان همین امروز است، بگویید «نه» و دستور را با «امروز» بگویید."
             else ""
         val time = PersianText.time(at.hour, at.minute)
-        val question = "به‌جایش رویداد تقویم «$title» برای $dayName، ${PersianText.weekday(day)}، ساعت $time باز شود؟"
+        val question = "به‌جایش رویداد تقویم «$title» برای ${fullDay(current, day)}، ساعت $time باز شود؟"
         return ready("$problem $question تقویم مثل ساعت زنگ نمی‌زند.$hint", needsConfirmation = true) {
             openEvent(event)
         }
@@ -133,17 +216,21 @@ internal class DeviceActions(private val context: Context, private val now: () -
         }
         val hour = command.hour
         val minute = command.minute ?: 0
-        val offset = command.dayOffset
         if ((hour != null && hour !in 0..23) || minute !in 0..59) {
             return Preparation.Failed("این ساعت درست نیست؛ ساعت یادآوری را دوباره بگویید.")
         }
         val current = now()
         val at = hour?.let { LocalTime.of(it, minute) }
         val rings = at?.let { nextRing(current, it) }
-        val day = offset?.let { current.toLocalDate().plusDays(it.toLong()) } ?: rings
+        val named = when (val found = findDay(current, command.dayOffset, command.day, at)) {
+            is DayFound.On -> found.date
+            is DayFound.Not -> return Preparation.Failed(found.message)
+            is DayFound.OneOf -> return whichDay(current, found.dates) { command.copy(dayOffset = null, day = it) }
+        }
+        val day = named ?: rings
         if (day != null && day < (rings ?: current.toLocalDate())) return Preparation.Failed(PAST)
         if (at != null && day != null && day == rings) {
-            clockAlarm(current, day, at, text)?.let { return it }
+            clockAlarm(current, day, at, text, command.day != null)?.let { return it }
         }
 
         val event = eventIntent(text, day, at, current.zone)
@@ -155,7 +242,7 @@ internal class DeviceActions(private val context: Context, private val now: () -
         }
         val summary = listOfNotNull(
             "رویداد تقویم «$text»",
-            day?.let { "${dayName(current, it)}، ${PersianText.weekday(it)}" },
+            day?.let { fullDay(current, it) },
             at?.let { "ساعت ${PersianText.time(it.hour, it.minute)}" } ?: "تمام روز".takeIf { day != null },
         ).joinToString("، ")
         return ready(summary) { openEvent(event, dayMissing = day == null) }
@@ -190,6 +277,14 @@ internal class DeviceActions(private val context: Context, private val now: () -
             2 -> "پس‌فردا"
             else -> "${PersianText.number(offset)} روز دیگر"
         }
+
+    /** "فردا، چهارشنبه"; further away with the date, "شش روز دیگر، دوشنبه، چهاردهم دی". */
+    private fun fullDay(current: ZonedDateTime, day: LocalDate): String {
+        val near = "${dayName(current, day)}، ${PersianText.weekday(day)}"
+        if (day <= current.toLocalDate().plusDays(2)) return near
+        val year = JalaliDate.from(day).year.takeIf { it != JalaliDate.from(current.toLocalDate()).year }
+        return listOfNotNull("$near، ${PersianText.dayAndMonth(day)}", year?.let(PersianText::number)).joinToString(" ")
+    }
 
     fun timer(command: Command.SetTimer): Preparation {
         if (command.seconds !in 1..SECONDS_IN_DAY) {

@@ -12,8 +12,9 @@ sealed interface Command {
     ) : Command
 
     /**
-     * [days] uses java.util.Calendar day numbers (SUNDAY = 1); empty means once. [dayOffset] is set only when the user
-     * named the day of a one-time alarm: 0 today, 1 tomorrow, 2 the day after.
+     * [days] uses java.util.Calendar day numbers (SUNDAY = 1) and repeats every week; empty means once. [dayOffset] or
+     * [day], never both, is set when the user named the day of a one-time alarm; [dayOffset] is 0 today, 1 tomorrow and so
+     * on. With [days], [dayOffset] is the first day the alarm should ring ("از فردا هر روز").
      */
     data class SetAlarm(
         val hour: Int,
@@ -21,19 +22,21 @@ sealed interface Command {
         val label: String? = null,
         val days: Set<Int> = emptySet(),
         val dayOffset: Int? = null,
+        val day: Day? = null,
     ) : Command
 
     data class SetTimer(val seconds: Int, val label: String? = null) : Command
 
     /**
      * "یادم بنداز فردا ساعت ۵ به علی زنگ بزنم". [text] is what to be reminded of, as spoken. [dayOffset] counts days
-     * from today; null means the day was not named. [hour] and [minute] are both null when no time was said.
+     * from today and [day] is any other day; both null means the day was not named. [hour] and [minute] are both null when no time was said.
      */
     data class Remind(
         val text: String,
         val dayOffset: Int? = null,
         val hour: Int? = null,
         val minute: Int? = null,
+        val day: Day? = null,
     ) : Command
 
     /** Opens the clock app's list of alarms, where they can be changed or turned off. */
@@ -63,8 +66,34 @@ sealed interface Command {
     /** Any other switchable device: lamp, socket, fan, TV, water pump. [name] is as spoken, without the verb. */
     data class Device(val name: String, val on: Boolean, val room: String? = null) : Command
 
+    /** The sentence has more than one honest reading. Nothing happens before the user has picked one of [options]. */
+    data class Unclear(val prompt: String, val options: List<Option>) : Command
+
+    /** Something is missing, such as the hour. [complete] takes the user's answer and may well ask again. */
+    data class Incomplete(val prompt: String, val complete: (String) -> Command) : Command
+
     /** [negated]: the user said not to do something ("به مریم زنگ نزن"), so nothing is done on purpose. */
     data class Unknown(val text: String, val negated: Boolean = false) : Command
+}
+
+/** A day that takes today's date and a calendar to work out. */
+sealed interface Day {
+    /** [weekday] is a java.util.Calendar number. */
+    data class Weekday(val weekday: Int, val week: Week = Week.COMING) : Day
+
+    /** A date of the Iranian calendar; without [year] the next one to come. [weekday], if said as well, must agree. */
+    data class Jalali(val day: Int, val month: Int, val year: Int? = null, val weekday: Int? = null) : Day
+}
+
+enum class Week {
+    /** "شنبه" */
+    COMING,
+
+    /** "شنبهٔ بعد": the coming one or the one in next week, which are not always the same. */
+    NEXT,
+
+    /** "شنبهٔ هفتهٔ بعد"; weeks start on Saturday. */
+    NEXT_WEEK,
 }
 
 sealed interface Recipient {

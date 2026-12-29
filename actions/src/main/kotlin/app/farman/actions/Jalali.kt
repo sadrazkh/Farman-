@@ -5,6 +5,15 @@ import java.time.LocalDate
 internal data class JalaliDate(val year: Int, val month: Int, val day: Int) {
     val monthName: String get() = MONTHS[month - 1]
 
+    /** Null for a day that does not exist, such as 30 Esfand of a common year. */
+    fun toLocalDate(): LocalDate? {
+        if (month !in 1..12 || day !in 1..31) return null
+        val years = year + 1595L
+        val dayOfYear = if (month <= 6) (month - 1) * 31 else 186 + (month - 7) * 30
+        val days = 365 * years + years / 33 * 8 + (years % 33 + 3) / 4 + dayOfYear + day - 1
+        return LocalDate.ofEpochDay(days - EPOCH_OFFSET).takeIf { from(it) == this }
+    }
+
     companion object {
         private val MONTHS = listOf(
             "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
