@@ -62,6 +62,26 @@ class VoiceAnswersTest {
         assertNull(VoiceAnswers.pick("آره", options("چراغ هال", "چراغ اتاق")))
     }
 
+    @Test fun onceOrEveryDay() {
+        val days = options("یک بار پس‌فردا", "هر روز")
+        for (once in listOf("پس فردا", "پس‌فردا.", "پسفردا", "یه بار", "یک بار", "یه‌بار", "فقط یه بار", "فقط پس فردا", "بله یک بار پس فردا")) {
+            assertEquals(once, 0, VoiceAnswers.pick(once, days))
+        }
+        for (daily in listOf("هر روز", "هرروز.", "هر‌روز", "فقط هر روز", "آره هرروز")) {
+            assertEquals(daily, 1, VoiceAnswers.pick(daily, days))
+        }
+        for (unclear in listOf("فردا", "از فردا", "فقط", "بله", "روز بار")) assertNull(unclear, VoiceAnswers.pick(unclear, days))
+    }
+
+    @Test fun agreementTogetherWithTheChoice() {
+        val weekly = options("هر هفته")
+        for (yes in listOf("بله", "بله هر هفته", "هر هفته", "آره، هرهفته.")) assertEquals(yes, 0, VoiceAnswers.pick(yes, weekly))
+        for (no in listOf("نه", "نه هر هفته")) assertEquals(no, VoiceAnswers.NONE, VoiceAnswers.pick(no, weekly))
+        assertNull(VoiceAnswers.pick("بله هر روز", weekly))
+        // More than one fits, so the agreement decides nothing.
+        assertNull(VoiceAnswers.pick("بله علی", options("علی رضایی", "علی محمدی")))
+    }
+
     @Test fun picksByDetail() {
         val numbers = listOf(Option("علی", "موبایل", Command.TakePhoto), Option("علی", "خانه", Command.TakePhoto))
         assertEquals(1, VoiceAnswers.pick("خانه", numbers))

@@ -136,7 +136,7 @@ private fun ConfirmCard(question: Phase.Confirm, step: Step?, actions: MainActio
             stringResource(R.string.no), { actions.reject(question.id) }, Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.error,
         )
-        if (!question.unclear) Note(stringResource(R.string.confirm_hint))
+        if (!question.unclear) Note(stringResource(if (question.byTouch) R.string.confirm_by_touch else R.string.confirm_hint))
     }
 }
 

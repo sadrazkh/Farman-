@@ -3,6 +3,7 @@ package app.farman.home
 import app.farman.core.AcState
 import app.farman.core.Command
 import app.farman.ir.AcProtocol
+import app.farman.ir.AcProtocols
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -32,6 +33,14 @@ internal class Infrared(
     private val sending = Mutex()
 
     val available: Boolean get() = transmitter.available
+
+    /** Why this phone cannot control any air conditioner; null if it can. */
+    val problem: String?
+        get() = when {
+            !available -> NO_INFRARED
+            !transmitter.accepts(AcProtocols.CARRIER_HZ) -> WRONG_INFRARED
+            else -> null
+        }
 
     /** False if the phone could not send. Whether the unit received it is never known. */
     suspend fun send(protocol: AcProtocol, target: (AcState?) -> AcState): Boolean = sending.withLock {

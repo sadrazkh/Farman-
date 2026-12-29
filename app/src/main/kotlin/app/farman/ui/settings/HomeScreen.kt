@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -75,10 +76,11 @@ fun HomeScreen(viewModel: HomeViewModel, onDevice: () -> Unit, onBack: () -> Uni
             HomeMethod.NONE -> Unit
             HomeMethod.INFRARED -> Brands(config, viewModel)
             HomeMethod.HOME_ASSISTANT -> AcEntity(config, viewModel)
-            HomeMethod.WEBHOOK -> AcWebhook(config, viewModel)
+            HomeMethod.WEBHOOK -> key(viewModel.restored) { AcWebhook(config, viewModel) }
         }
         Devices(config, viewModel, onDevice)
-        Connection(config, viewModel)
+        key(viewModel.restored) { Connection(config, viewModel) }
+        Backup(viewModel)
     }
     BrandTest(viewModel)
 }

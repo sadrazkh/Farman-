@@ -63,6 +63,8 @@ internal class PeopleActions(
 
     private fun onlyInDialer(number: String) = isEmergency(number) || PhoneNumbers.isServiceCode(number)
 
+    fun isEmergency(who: Recipient) = who is Recipient.Number && isEmergency(PhoneNumbers.dialable(who.digits))
+
     private fun isEmergency(number: String): Boolean {
         if (PhoneNumbers.isEmergency(number)) return true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false

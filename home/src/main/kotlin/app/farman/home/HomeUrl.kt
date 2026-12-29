@@ -35,7 +35,7 @@ internal object HomeUrl {
         return url
     }
 
-    /** What people type: "192.168.1.5:8123", "http://homeassistant.local:8123/", with or without "/api". */
+    /** What people type: "192.168.1.5:8123", "http://homeassistant.local:8123/", with or without "/api", or copied from the browser. */
     fun homeAssistantBase(text: String): String {
         val typed = text.trim()
         val full = when {
@@ -50,7 +50,9 @@ internal object HomeUrl {
             }
         }
         val url = parse(full)
-        val path = url.path.trimEnd('/').removeSuffix("/api").trimEnd('/')
+        // A path is kept, because a proxy may serve Home Assistant under one, but not that of a page inside it.
+        val page = url.path.trimStart('/').substringBefore('/')
+        val path = if (PAGES.matches(page)) "" else url.path.trimEnd('/').removeSuffix("/api").trimEnd('/')
         return "${url.protocol.lowercase()}://${url.authority}$path"
     }
 
@@ -90,5 +92,7 @@ internal object HomeUrl {
             address !is Inet6Address && address.isSiteLocalAddress
     }
 
+    private val PAGES =
+        Regex("(lovelace|dashboard)(-.*)?|config|profile|energy|history|logbook|map|developer-tools")
     private const val INVALID = "آدرس درست نیست. نمونه: http://192.168.1.10:8123"
 }

@@ -165,4 +165,7 @@ val fakeTexts = AssistantTexts(
     unclearYesNo = "yes or no?",
     unclearChoice = "which one?",
     continueQuestion = "continue?",
+    oneOrSeveral = "%s: one or several?",
+    oneContact = "یک مخاطب",
+    separateContacts = "چند نفر، جدا",
 )

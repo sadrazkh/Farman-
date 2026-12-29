@@ -1,6 +1,12 @@
 package app.farman.ui
 
 import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.farman.R
@@ -32,6 +39,7 @@ import app.farman.ui.settings.HomeScreen
 import app.farman.ui.settings.HomeViewModel
 import app.farman.ui.settings.SettingsScreen
 import app.farman.ui.theme.FarmanTheme
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,6 +53,9 @@ class SettingsScreensTest {
     @get:Rule val rule = createComposeRule()
     private var settings by mutableStateOf(Settings())
     private val controller = FakeHomeController()
+
+    /** What the system's file picker answers. */
+    private var pickedFile: Uri? = null
 
     private fun text(id: Int, vararg args: Any) =
         ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
@@ -68,12 +79,21 @@ class SettingsScreensTest {
     /** The home page and the device page, with the navigation the app has. */
     private fun showHome(store: FakeHomeStore, home: FakeHomeController = controller) {
         lateinit var viewModel: HomeViewModel
+        val picker = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(code: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                    dispatchResult(code, pickedFile)
+                }
+            }
+        }
         rule.runOnUiThread { viewModel = HomeViewModel(store, home) }
         var editing by mutableStateOf(false)
         rule.setContent {
-            FarmanTheme {
-                if (editing) DeviceScreen(viewModel) { editing = false }
-                else HomeScreen(viewModel, { editing = true }, {})
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                FarmanTheme {
+                    if (editing) DeviceScreen(viewModel) { editing = false }
+                    else HomeScreen(viewModel, { editing = true }, {})
+                }
             }
         }
     }
@@ -180,5 +200,45 @@ class SettingsScreensTest {
         tap(text(R.string.device_delete))
         tapInDialog(text(R.string.delete))
         assertEquals(emptyList<HomeDevice>(), store.config.value.devices)
+    }
+
+    private fun waitFor(id: Int) = rule.waitUntil(10_000) {
+        rule.onAllNodes(hasText(text(id))).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test fun homeSetupGoesToAFileAndComesBack() {
+        val file = File.createTempFile("home", ".json", ApplicationProvider.getApplicationContext<Context>().cacheDir)
+        val device = HomeDevice("1", "چراغ هال", method = HomeMethod.WEBHOOK, onUrl = "http://10.0.0.6/on?key=1")
+        val config = HomeConfig(HomeMethod.WEBHOOK, acWebhookUrl = "http://10.0.0.5/{power}", haUrl = "http://10.0.0.7:8123", haToken = "good", devices = listOf(device))
+        val store = FakeHomeStore(config)
+        showHome(store)
+
+        tap(text(R.string.backup_save))
+        rule.onNodeWithText(text(R.string.backup_warning)).assertIsDisplayed()
+        tapInDialog(text(R.string.backup_choose_place)) // nothing chosen in the picker
+        assertEquals(0, file.length())
+        pickedFile = Uri.fromFile(file)
+        tap(text(R.string.backup_save))
+        tapInDialog(text(R.string.backup_choose_place))
+        waitFor(R.string.backup_saved)
+        assertFalse("good" in file.readText())
+        assertTrue("key=1" in file.readText())
+
+        rule.runOnUiThread { store.config.value = HomeConfig() }
+        tap(text(R.string.backup_open))
+        waitFor(R.string.backup_replace_yes)
+        assertEquals(HomeConfig(), store.config.value)
+        tapInDialog(text(R.string.backup_replace_yes))
+        waitFor(R.string.backup_restored_token)
+        assertEquals(config.copy(haToken = null), store.config.value)
+        rule.onNodeWithText("http://10.0.0.7:8123").performScrollTo().assertIsDisplayed()
+
+        file.writeText("{}")
+        tap(text(R.string.backup_open))
+        waitFor(R.string.backup_not_ours)
+        file.delete()
+        tap(text(R.string.backup_open))
+        waitFor(R.string.backup_not_read)
+        assertEquals(config.copy(haToken = null), store.config.value)
     }
 }

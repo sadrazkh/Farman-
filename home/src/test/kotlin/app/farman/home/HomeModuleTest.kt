@@ -37,7 +37,7 @@ class HomeModuleTest {
     @After
     fun closeServers() = servers.forEach { it.close() }
 
-    private fun server(answer: (Request) -> Reply?) = TestServer(answer).also { servers += it }
+    private fun server(answer: (Request) -> Reply?) = TestServer(answer = answer).also { servers += it }
 
     private fun configure(config: HomeConfig) = runBlocking { home.configStore.update { config } }
 
@@ -131,6 +131,32 @@ class HomeModuleTest {
         assertFalse(home.controller.testInfrared("samsung", true).ok)
     }
 
+    @Test
+    fun `a phone without infrared, or with another frequency, says what to do instead`() {
+        useInfrared()
+        val reasons = mutableListOf<String>()
+        transmitter.carriers = 30_000..36_000
+        reasons += failure(ac(power = true))
+        reasons += runBlocking { home.controller.testInfrared("gree", true) }.also { assertFalse(it.ok) }.message
+        transmitter.available = false
+        reasons += failure(ac(power = true))
+        reasons += runBlocking { home.controller.testInfrared("gree", true) }.also { assertFalse(it.ok) }.message
+        for (reason in reasons) for (way in listOf("وای‌فای", "هوم اسیستنت", "وب‌هوک", "کلید هوشمند")) {
+            assertTrue(reason, way in reason)
+        }
+        assertEquals(2, reasons.distinct().size)
+        assertTrue(transmitter.sent.isEmpty())
+    }
+
+    @Test
+    fun `frequencies a phone lists`() {
+        assertTrue(38_000 inRanges listOf(36_000..36_000, 38_000..38_000))
+        assertTrue(38_000 inRanges listOf(30_000..60_000))
+        assertFalse(38_000 inRanges listOf(36_000..36_000, 40_000..40_000))
+        assertTrue("says nothing", 38_000 inRanges null)
+        assertTrue(38_000 inRanges emptyList())
+    }
+
     // --- Home Assistant
 
     private val token = "secret.Token-1"
@@ -175,7 +201,7 @@ class HomeModuleTest {
     @Test
     fun `relative temperature starts from the entity's target`() {
         val server = server {
-            if (it.method == "GET") climate(attributes = "\"temperature\":23.5,\"min_temp\":16,\"max_temp\":25") else Reply()
+            if (it.method == "GET") climate(attributes = "\"temperature\":23.5,\"min_temp\":16,\"max_temp\":25") else Reply(body = "[]")
         }
         useHomeAssistant(server)
         assertEquals("کولر: ۲ درجه کمتر", summary(ac(delta = -2)))
@@ -192,7 +218,7 @@ class HomeModuleTest {
         var on = false
         val server = server {
             if ("turn_on" in it.path) on = true
-            if (it.method == "GET") climate(if (on) "cool" else "off", if (on) "\"temperature\":26" else "\"temperature\":null") else Reply()
+            if (it.method == "GET") climate(if (on) "cool" else "off", if (on) "\"temperature\":26" else "\"temperature\":null") else Reply(body = "[]")
         }
         useHomeAssistant(server)
         assertEquals("کولر روشن شد، دما روی ۲۵ درجه رفت.", run(ac(delta = -1)).message)
@@ -203,7 +229,7 @@ class HomeModuleTest {
 
     @Test
     fun `an unknown target temperature is not guessed`() {
-        val server = server { if (it.method == "GET") climate(attributes = "") else Reply() }
+        val server = server { if (it.method == "GET") climate(attributes = "") else Reply(body = "[]") }
         useHomeAssistant(server)
         val result = run(ac(delta = -1))
         assertFalse(result.ok)
@@ -214,7 +240,7 @@ class HomeModuleTest {
     @Test
     fun `the entity's own names for modes are used`() {
         val attributes = "\"hvac_modes\":[\"off\",\"heat_cool\",\"cool\"],\"fan_modes\":[\"Quiet\",\"Mid\",\"Turbo\"],\"swing_modes\":[\"Off\",\"Vertical\"]"
-        val server = server { if (it.method == "GET") climate(attributes = attributes) else Reply() }
+        val server = server { if (it.method == "GET") climate(attributes = attributes) else Reply(body = "[]") }
         useHomeAssistant(server)
         assertTrue(run(ac(mode = AcMode.AUTO, fan = AcFan.LOW, swing = true)).ok)
         assertEquals(
@@ -334,7 +360,7 @@ class HomeModuleTest {
         for (name in listOf("تلویزیون", "پمپ", "پنکه")) assertFalse(name, run(Command.Device(name, true)).ok)
         assertEquals(
             listOf(
-                "homeassistant/turn_on {\"entity_id\":\"light.hall\"}", "homeassistant/turn_off {\"entity_id\":\"light.hall\"}",
+                "light/turn_on {\"entity_id\":\"light.hall\"}", "light/turn_off {\"entity_id\":\"light.hall\"}",
             ),
             server.calls(),
         )

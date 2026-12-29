@@ -66,7 +66,7 @@ internal class HomeCommandHandler(
     }
 
     private suspend fun byInfrared(config: HomeConfig, command: Command.AirConditioner): PreparedAction {
-        if (!infrared.available) throw HomeException(NO_INFRARED)
+        infrared.problem?.let { throw HomeException(it) }
         val protocol = config.acBrandId?.let(AcProtocols::byId)
             .orFail("مدل کولر انتخاب نشده. در تنظیمات > خانه مدلش را انتخاب کنید.")
         val target = { last: AcState? -> last.with(command, protocol.temperatures) }
@@ -134,8 +134,9 @@ internal class HomeCommandHandler(
                 val entity = device.entityId
                     .orFail("برای «${device.name}» وسیله‌ای از هوم اسیستنت انتخاب نشده. در تنظیمات > خانه انتخابش کنید.")
                 suspend {
-                    home.entity(entity) // the service call also "succeeds" for an entity that does not exist
-                    home.call("homeassistant", if (on) "turn_on" else "turn_off", entity)
+                    home.entity(entity) // the service call also "succeeds" for an entity that is missing or not connected
+                    if (entity.startsWith("climate.")) HomeAssistantClimate(home, entity).apply(Command.AirConditioner(power = on))
+                    else home.switch(entity, on)
                 }
             }
             HomeMethod.WEBHOOK -> {

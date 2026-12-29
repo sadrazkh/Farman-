@@ -8,7 +8,7 @@
         android:shortcutShortLabel="@string/shortcut_short">
         <intent
             android:action="app.farman.action.LISTEN"
-            android:targetClass="app.farman.MainActivity"
+            android:targetClass="app.farman.entry.ListenHere"
             android:targetPackage="app.farman" />
     </shortcut>
 </shortcuts>

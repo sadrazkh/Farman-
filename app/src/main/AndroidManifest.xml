@@ -12,6 +12,11 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- To recognise a tap on the icon in the home app. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
     </queries>
 
     <application
@@ -47,6 +52,12 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- The tile, the widget and the shortcut come in here; closed to other apps, see Opening.kt. -->
+        <activity-alias
+            android:name=".entry.ListenHere"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
 
         <service
             android:name=".entry.ListenTileService"

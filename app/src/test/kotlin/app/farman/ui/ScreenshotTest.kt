@@ -103,6 +103,12 @@ class ScreenshotTest {
         page("home") { HomeScreen(viewModel, {}, {}) }
     }
 
+    @Test @Config(qualifiers = "w400dp-h2400dp-xhdpi")
+    fun homeWhole() {
+        val viewModel = HomeViewModel(FakeHomeStore(), FakeHomeController())
+        page("home-whole") { HomeScreen(viewModel, {}, {}) }
+    }
+
     @Test fun device() {
         val viewModel = HomeViewModel(FakeHomeStore(), FakeHomeController())
         page("device") { DeviceScreen(viewModel, {}) }

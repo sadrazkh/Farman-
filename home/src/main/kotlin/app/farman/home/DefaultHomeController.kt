@@ -12,7 +12,7 @@ internal class DefaultHomeController(private val infrared: Infrared, private val
     override val acBrands: List<AcBrand> = AcProtocols.all.map { it.brand }
 
     override suspend fun testInfrared(brandId: String, power: Boolean): ActionResult {
-        if (!hasInfrared) return ActionResult(false, NO_INFRARED)
+        infrared.problem?.let { return ActionResult(false, it) }
         val protocol = AcProtocols.byId(brandId) ?: return ActionResult(false, "این مدل کولر را نمی‌شناسم.")
         // Swing stays as it was: some units can only toggle it.
         val sent = infrared.send(protocol) { last -> AcState(power = power, swing = last?.swing ?: false) }
@@ -32,9 +32,13 @@ internal class DefaultHomeController(private val infrared: Infrared, private val
 }
 
 internal const val SENT = "فرستاده شد"
-internal const val SEND_FAILED = "گوشی نتوانست فرمان مادون قرمز را بفرستد. دوباره امتحان کنید."
-internal const val NO_INFRARED =
-    "این گوشی فرستندهٔ مادون قرمز ندارد. از تنظیمات > خانه، هوم اسیستنت یا وب‌هوک را برای کولر انتخاب کنید."
+internal const val SEND_FAILED = "گوشی نتوانست فرمان فروسرخ را بفرستد. دوباره امتحان کنید."
+private const val INFRARED_ALTERNATIVES =
+    "یک فرستندهٔ فروسرخ وای‌فای کنار کولر بگذارید و در تنظیمات > خانه، از راه هوم اسیستنت یا وب‌هوک به آن وصل شوید. " +
+        "کولر بدون کنترل، کلید هوشمند لازم دارد."
+internal const val NO_INFRARED = "این گوشی فرستندهٔ فروسرخ ندارد. $INFRARED_ALTERNATIVES"
+internal const val WRONG_INFRARED =
+    "فرستندهٔ فروسرخ این گوشی با کولرها جور نیست (۳۸ کیلوهرتز را نمی‌فرستد). $INFRARED_ALTERNATIVES"
 
 /** [work] returns the message for success. */
 internal suspend fun attempt(work: suspend () -> String): ActionResult = try {
