@@ -23,6 +23,9 @@ internal object Pause {
     /** More for a speaker who has fallen silent while others talk, as only the loudness tells. */
     const val OTHERS = 0.4f
 
+    /** The same in all, where one may say a lot: some sentences of a long message are much softer than others. */
+    const val OTHERS_TEXT = 5f
+
     /** Of talk without a word of any command, after a whole command. */
     const val TALK = 5f
 
@@ -47,6 +50,13 @@ internal fun pauseAfter(text: String): Float {
 /** The same for a turn that may be [freeText], such as a message, in which a whole command ends nothing early. */
 internal fun pauseAfter(text: String, freeText: Boolean): Float =
     if (freeText) maxOf(pauseAfter(text), Pause.MESSAGE) else pauseAfter(text)
+
+/** The silence, by loudness, to wait for after [text] while other people talk. */
+internal fun pauseAmongOthers(text: String, freeText: Boolean): Float =
+    if (freeText || plain(text).any { it in MESSAGE || it in FREE_TEXT }) Pause.OTHERS_TEXT else pauseAfter(text) + Pause.OTHERS
+
+/** Whether [words] have to do with a command; other people's talk seldom does. */
+internal fun nameCommands(words: List<Word>): Boolean = plain(words.joined()).any { isOfCommands(it) && !isNumber(it) }
 
 /**
  * The whole command that [words] begin with if all that came after it, for [Pause.TALK] seconds up to [now], has no

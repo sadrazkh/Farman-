@@ -182,7 +182,8 @@ class TinyAsrEngine internal constructor(
             val ended = transcript.apply(session.push(buffer, count))
             val quiet = session.quiet()
             if (count == buffer.size) speaker.hear(decibels, isSpeech = quiet == 0f)
-            val text = speaker.sinceStart(transcript.words).joined()
+            val words = if (freeText) transcript.words else speaker.sinceStart(transcript.words)
+            val text = words.joined()
             if (ended && text.isNotEmpty()) return SpeechEvent.Final(text)
             if (text != shown) {
                 // may also become empty again: TinyASR takes back what it first guessed from a noise
@@ -191,24 +192,22 @@ class TinyAsrEngine internal constructor(
             }
             if (text.isNotEmpty()) {
                 val pause = pauseAfter(text, freeText)
-                if (quiet >= pause + Pause.ONSET || (quiet >= pause && !speaker.isLoud)) break
+                if (quiet >= pause + Pause.ONSET || (quiet >= pause && !speaker.isStarting)) break
                 // speech that has gone on for longer than the soft end of a sentence is someone else's
                 if (speaker.others >= OTHERS_HEARD) {
-                    val own = speaker.own(transcript.words).joined()
-                    if (own.isNotEmpty() && speaker.silence >= pauseAfter(own, freeText) + Pause.OTHERS) {
-                        return SpeechEvent.Final(own)
-                    }
+                    val own = speaker.own(words).joined()
+                    if (own.isNotEmpty() && speaker.silence >= pauseAmongOthers(own, freeText)) return SpeechEvent.Final(own)
                 }
             }
             if (!freeText) {
-                val command = commandBeforeTalk(speaker.sinceStart(transcript.words), heard.toFloat() / SAMPLE_RATE)
+                val command = commandBeforeTalk(words, heard.toFloat() / SAMPLE_RATE)
                 if (command != null) return SpeechEvent.Final(command.joined())
             }
             if (text.isEmpty() && heard >= SILENT_SECONDS * SAMPLE_RATE) return NOTHING_HEARD
         }
         currentCoroutineContext().ensureActive()
         transcript.apply(session.finish())
-        val text = speaker.sinceStart(transcript.words).joined()
+        val text = (if (freeText) transcript.words else speaker.sinceStart(transcript.words)).joined()
         return if (text.isEmpty()) NOTHING_HEARD else SpeechEvent.Final(text)
     }
 

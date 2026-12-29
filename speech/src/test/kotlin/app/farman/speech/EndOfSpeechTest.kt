@@ -49,6 +49,12 @@ class EndOfSpeechTest {
         "به مریم بگه در رو باز کن",
     )
 
+    @Test fun `among others a message gets much more time than a command`() {
+        assertEquals(Pause.NEXT + Pause.OTHERS, pauseAmongOthers("کولر رو روشن کن", false), 0f)
+        for (text in listOf("به مریم بگو دیر می‌رسم", "یادم بنداز نون بخرم")) assertEquals(Pause.OTHERS_TEXT, pauseAmongOthers(text, false), 0f)
+        assertEquals(Pause.OTHERS_TEXT, pauseAmongOthers("کولر رو روشن کن", true), 0f)
+    }
+
     private fun before(text: String, seconds: Float, now: Float) =
         commandBeforeTalk(text.split(' ').mapIndexed { i, w -> Word(w, i * seconds) }, now)?.joined()
 

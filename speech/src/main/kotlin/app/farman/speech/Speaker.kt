@@ -7,8 +7,8 @@ internal class Word(val text: String, val start: Float, val join: Boolean = fals
 
 /**
  * Tells the one who holds the phone from people talking further away, by loudness alone. Voices 11 dB and more below
- * the speaker's are told apart, someone right beside them is not. The numbers were
- * tuned with speech whose level wanders by 6 dB and sinks by up to 6 more towards the end.
+ * the speaker's are told apart, someone right beside them is not. The numbers were tuned with speech whose
+ * level wanders by 6 dB and sinks by up to 6 more towards the end.
  */
 internal class Speaker {
     /** dB of each 0.1 s so far. */
@@ -23,8 +23,10 @@ internal class Speaker {
     /** The seconds between which the speaker was heard; null before that. */
     private var spoke: ClosedFloatingPointRange<Float>? = null
 
-    /** The last 0.1 s was as loud as the speaker: they may be about to go on. */
-    val isLoud: Boolean get() = spoke != null && isLoud(levels.size - 1)
+    /** The last 0.1 s was as loud as the speaker, and the half second before it was not: they may be about to go on. */
+    val isStarting: Boolean
+        get() = spoke != null && isLoud(levels.size - 1) &&
+            levels.last() >= levels.subList(maxOf(0, levels.size - 6), levels.size - 1).average() + RISE
 
     /** Seconds since the speaker was heard; 0 if they were not yet. */
     val silence: Float get() = spoke?.let { levels.size * STEP - it.endInclusive } ?: 0f
@@ -44,16 +46,16 @@ internal class Speaker {
         spoke = if (loud.isEmpty()) null else loud.first() * STEP..(loud.last() + 1) * STEP
     }
 
-    /** [words] without what others said before the speaker began. */
+    /** [words] without what others said before the speaker began. A command may begin softly: it is kept. */
     fun sinceStart(words: List<Word>): List<Word> {
         val from = (spoke ?: return words).start - EARLY
-        return words.dropWhile { it.start < from }
+        return if (nameCommands(words.takeWhile { it.start < from })) words else words.dropWhile { it.start < from }
     }
 
-    /** [words] without what others said before the speaker began and after they fell silent. */
+    /** [words] without what was said after the speaker fell silent. */
     fun own(words: List<Word>): List<Word> {
         var end = (spoke ?: return words).endInclusive
-        return sinceStart(words).takeWhile { word ->
+        return words.takeWhile { word ->
             if (word.start <= end + LATE) return@takeWhile true
             // voices sink at the end of a sentence: a softer word goes on if it follows at once
             val at = (word.start / STEP).toInt()
@@ -77,6 +79,9 @@ internal class Speaker {
 
         /** The same for the last words of a sentence. */
         const val SOFT = 18f
+
+        /** dB above the noise of a pause that may be a voice. */
+        const val RISE = 4f
 
         /** TinyASR gives the first word a start up to this much before it is heard. */
         const val EARLY = 0.4f
