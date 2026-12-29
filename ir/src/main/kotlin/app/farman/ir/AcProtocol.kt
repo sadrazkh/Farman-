@@ -26,6 +26,9 @@ interface AcProtocol {
 }
 
 object AcProtocols {
+    /** The same for every protocol here. */
+    const val CARRIER_HZ = 38_000
+
     val all: List<AcProtocol> = listOf(
         GreeProtocol.YAW1F, MideaProtocol, CoolixProtocol, LgProtocol.LG2, LgProtocol.LG, SamsungProtocol,
         FujitsuProtocol.ARRAH2E, FujitsuProtocol.ARDB1, MitsubishiElectricProtocol,

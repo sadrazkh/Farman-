@@ -2,8 +2,6 @@ package app.farman.ir
 
 import app.farman.core.IrFrame
 
-internal const val CARRIER_HZ = 38_000
-
 /** Mark and space lengths of one bit, in microseconds. */
 internal class BitTiming(val mark: Int, val oneSpace: Int, val zeroSpace: Int)
 
@@ -37,7 +35,7 @@ internal class PulseBuilder(private val bit: BitTiming) {
     /** The silence after the last mark is dropped: nothing follows it. */
     fun build(): IrFrame {
         if (pattern.size % 2 == 0) pattern.removeAt(pattern.lastIndex)
-        return IrFrame(CARRIER_HZ, pattern.toList())
+        return IrFrame(AcProtocols.CARRIER_HZ, pattern.toList())
     }
 
     private fun bit(value: Int) = pulse(bit.mark, if (value == 1) bit.oneSpace else bit.zeroSpace)
