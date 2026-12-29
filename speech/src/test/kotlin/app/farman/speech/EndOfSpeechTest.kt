@@ -8,12 +8,17 @@ class EndOfSpeechTest {
         for (text in texts) for (end in listOf("", ".", "؟", "...")) assertEquals("$text$end", pause, pauseAfter(text + end), 0f)
     }
 
-    @Test fun `a whole command ends soon`() = check(
+    @Test fun `a whole command that is likely the last ends soon`() = check(
         Pause.DONE,
+        "به علی رضایی زنگ بزن", "با شماره ۰۹۱۲۳۴۵۶۷۸۹ تماس بگیر", "تلگرام رو باز کن", "مسیر میدان آزادی رو نشون بده", "ساعت چنده",
+        // the second of two
+        "کولر رو روشن کن و چراغ رو خاموش کن", "کولر رو روشن کن و بذار روی ۲۲ درجه",
+    )
+
+    @Test fun `a whole command that another may follow waits a little longer`() = check(
+        Pause.NEXT,
         "کولر رو روشن کن", "چراغ آشپزخونه رو خاموش کن", "کولر رو بذار روی ۲۲ درجه", "کولر رو بذار روی بیست و دو درجه",
-        "به علی رضایی زنگ بزن", "با شماره ۰۹۱۲۳۴۵۶۷۸۹ تماس بگیر", "تلگرام رو باز کن", "مسیر میدان آزادی رو نشون بده",
-        "یه تایمر ده دقیقه‌ای بذار", "ساعت هفت و نیم صبح بیدارم کن", "صدا رو زیاد کن", "ساعت چنده", "آهنگ بعدی رو پخش كن",
-        "کولر رو روشن کن و چراغ رو خاموش کن",
+        "یه تایمر ده دقیقه‌ای بذار", "ساعت هفت و نیم صبح بیدارم کن", "صدا رو زیاد کن", "آهنگ بعدی رو پخش كن",
     )
 
     @Test fun `a sentence that cannot end here waits longest`() = check(

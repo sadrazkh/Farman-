@@ -165,6 +165,7 @@ class TinyAsrEngine internal constructor(
         freeText: Boolean,
     ): SpeechEvent {
         val transcript = Transcript()
+        val speaker = Speaker()
         val buffer = ShortArray(SAMPLE_RATE / 10)
         var heard = 0 // samples
         var shown = ""
@@ -175,10 +176,12 @@ class TinyAsrEngine internal constructor(
             val count = audio.read(buffer, wait = !stopped)
             if (count < 0 || (stopped && count == 0)) break
             heard += count
-            if (!stopped) emit(SpeechEvent.Level(level(buffer, count)))
+            val decibels = decibels(buffer, count)
+            if (count == buffer.size) speaker.hear(decibels)
+            if (!stopped) emit(SpeechEvent.Level(level(decibels)))
 
             val ended = transcript.apply(session.push(buffer, count))
-            val text = if (transcript.isEmpty) "" else transcript.text
+            val text = speaker.sinceStart(transcript.words).joined()
             if (ended && text.isNotEmpty()) return SpeechEvent.Final(text)
             if (text != shown) {
                 // may also become empty again: TinyASR takes back what it first guessed from a noise
@@ -186,19 +189,29 @@ class TinyAsrEngine internal constructor(
                 emit(SpeechEvent.Partial(text))
             }
             if (text.isNotEmpty()) {
-                val pause = pauseAfter(text).let { if (freeText) maxOf(it, Pause.MESSAGE) else it }
-                if (session.quiet() >= pause) break
+                val quiet = session.quiet()
+                val pause = pauseAfter(text, freeText)
+                if (quiet >= pause + Pause.ONSET || (quiet >= pause && !speaker.isLoud)) break
+                // speech went on after the speaker's last word: it is someone else's
+                if (speaker.silence >= quiet + OTHERS_HEARD) {
+                    val own = speaker.own(transcript.words).joined()
+                    if (own.isNotEmpty() && speaker.silence >= pauseAfter(own, freeText) + Pause.OTHERS) {
+                        return SpeechEvent.Final(own)
+                    }
+                }
             }
             if (text.isEmpty() && heard >= SILENT_SECONDS * SAMPLE_RATE) return NOTHING_HEARD
         }
         currentCoroutineContext().ensureActive()
         transcript.apply(session.finish())
-        return if (transcript.isEmpty) NOTHING_HEARD else SpeechEvent.Final(transcript.text)
+        val text = speaker.sinceStart(transcript.words).joined()
+        return if (text.isEmpty()) NOTHING_HEARD else SpeechEvent.Final(text)
     }
 
     private companion object {
         const val MAX_SECONDS = 20
         const val SILENT_SECONDS = 6
+        const val OTHERS_HEARD = 0.3f
         const val LOAD_FAILED = "بارگذاری تشخیص گفتار انجام نشد. برنامه را ببندید و دوباره باز کنید."
         val NOTHING_HEARD = SpeechEvent.Error(SpeechError.NOTHING_HEARD, "چیزی نشنیدم. دوباره بگویید.")
 

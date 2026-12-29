@@ -5,8 +5,11 @@ package app.farman.speech
  * commands: people pause inside a sentence, and a message cut short is worse than a moment of waiting.
  */
 internal object Pause {
-    /** After a whole command: "کولر رو روشن کن". */
+    /** After a whole command that is likely the last: "به علی زنگ بزن", "تلگرام رو باز کن", or a second one. */
     const val DONE = 0.8f
+
+    /** After a whole command that another often follows: "کولر رو روشن کن" ... "چراغ رو خاموش کن". */
+    const val NEXT = 1.2f
 
     /** Anything else: "زنگ بزن" (to whom?), "ساعت هفت". */
     const val USUAL = 1.6f
@@ -16,6 +19,12 @@ internal object Pause {
 
     /** After a word that expects another: "به", "که", "بگو". No silence is waited out longer than this. */
     const val OPEN = 2.4f
+
+    /** More for a speaker who has fallen silent while others talk, as only the loudness tells. */
+    const val OTHERS = 0.4f
+
+    /** At most this much more if it just got loud: the first moment of a word is not yet speech to the VAD. */
+    const val ONSET = 0.5f
 }
 
 /** The silence to wait for after [text], which may still lack its last word. */
@@ -29,10 +38,14 @@ internal fun pauseAfter(text: String): Float {
         // "گالری رو" expects a verb, "باز کن گالری رو" has had it
         words.last() in OBJECT_MARKS && words.any { it in VERBS } -> Pause.USUAL
         words.last() in EXPECTS_MORE -> Pause.OPEN
-        isWholeCommand(words) -> Pause.DONE
+        isWholeCommand(words) -> if (mayBeFollowed(words)) Pause.NEXT else Pause.DONE
         else -> Pause.USUAL
     }
 }
+
+/** The same for a turn that may be [freeText], such as a message, in which a whole command ends nothing early. */
+internal fun pauseAfter(text: String, freeText: Boolean): Float =
+    if (freeText) maxOf(pauseAfter(text), Pause.MESSAGE) else pauseAfter(text)
 
 /**
  * Only what cannot well go on: an object, then its verb. Where the verb may come first ("زنگ بزن به مامان", "تایمر
@@ -55,6 +68,11 @@ private fun isWholeCommand(words: List<String>): Boolean {
     return words.dropLast(2).any { it !in FILLERS }
 }
 
+/** Things at home, settings, timers: people name several. A call, an answer or another app ends the talking. */
+private fun mayBeFollowed(words: List<String>): Boolean =
+    words.first() !in PERSON_MARKS && words.last() !in QUESTIONS && words[words.size - 2] !in LEAVES &&
+        words.count { it in VERBS } < 2
+
 private fun isNumber(word: String) = word in NUMBERS || word.any(Char::isDigit)
 
 private fun words(text: String) = text.split(' ').toSet()
@@ -69,6 +87,7 @@ private val QUESTIONS = words("چنده چندمه")
 private val UNITS = words("درجه درصد")
 private val VERBS = words("کن بگیر بزن بذار بزار بده ببند")
 private val ACTIONS = words("روشن خاموش باز زیاد کم نشون قطع پخش بی‌صدا")
+private val LEAVES = words("باز نشون")
 private val TIMED = listOf("تایمر", "بیدار", "زنگ", "آلارم")
 private val NUMBERS = words(
     "صفر یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده پونزده شانزده شونزده هفده هجده نوزده " +

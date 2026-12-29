@@ -104,10 +104,11 @@ internal class Microphone(context: Context) : AudioInput {
 }
 
 /** Loudness for the animation: 0 at the noise of a quiet room (-55 dB), 1 at loud speech (-10 dB). */
-internal fun level(pcm: ShortArray, count: Int): Float {
-    if (count == 0) return 0f
+internal fun level(decibels: Float): Float = ((decibels + 55) / 45).coerceIn(0f, 1f)
+
+/** Loudness of the first [count] samples; 0 is the loudest there is. */
+internal fun decibels(pcm: ShortArray, count: Int): Float {
     var sum = 0.0
     for (i in 0 until count) sum += pcm[i].toDouble() * pcm[i]
-    val db = 20 * log10(sqrt(sum / count) / 32768 + 1e-9)
-    return ((db + 55) / 45).toFloat().coerceIn(0f, 1f)
+    return (20 * log10(sqrt(sum / maxOf(count, 1)) / 32768 + 1e-9)).toFloat()
 }
