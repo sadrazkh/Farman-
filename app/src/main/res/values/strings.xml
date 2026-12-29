@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">فرمان</string>
+
+    <!-- Entry points -->
+    <string name="tile_label">فرمان صوتی</string>
+    <string name="widget_label">فرمان صوتی</string>
+    <string name="widget_description">فرمان را باز می‌کند و گوش می‌دهد</string>
+    <string name="shortcut_short">گوش بده</string>
+    <string name="shortcut_long">فرمان صوتی تازه</string>
+
+    <!-- Common -->
+    <string name="back">برگشت</string>
+    <string name="cancel">لغو</string>
+    <string name="save">ذخیره</string>
+    <string name="delete">حذف</string>
+    <string name="no">نه</string>
+    <string name="close">بستن</string>
+
+    <!-- Main screen -->
+    <string name="open_help">راهنمای فرمان‌ها</string>
+    <string name="open_settings">تنظیمات</string>
+    <string name="hero_title">بگویید چه کار کنم</string>
+    <string name="hero_body">دکمه را بزنید و عادی حرف بزنید.</string>
+    <string name="examples_title">مثلاً بگویید</string>
+    <string-array name="examples">
+        <item>با علی تماس بگیر</item>
+        <item>به مریم پیامک بده دیر می‌رسم</item>
+        <item>کولر رو بذار روی ۲۴</item>
+        <item>ساعت ۷ صبح بیدارم کن</item>
+        <item>چراغ‌قوه رو روشن کن</item>
+        <item>ده دقیقه تایمر بذار</item>
+    </string-array>
+    <string name="example_action">گذاشتن در کادر نوشتن</string>
+    <string name="recent_title">فرمان‌های اخیر</string>
+    <string name="recent_action">فرستادن دوباره</string>
+    <string name="recent_note">با بستن برنامه پاک می‌شوند.</string>
+    <string name="mic_speak">صحبت کردن</string>
+    <string name="mic_finish">پایان صحبت</string>
+    <string name="finish_speaking">تمام شد</string>
+    <string name="mic_answer">جواب دادن با صدا</string>
+    <string name="mic_state_ready">آماده</string>
+    <string name="mic_state_loading">در حال آماده شدن</string>
+    <string name="mic_state_listening">در حال گوش دادن</string>
+    <string name="mic_state_busy">مشغول انجام فرمان</string>
+    <string name="status_ready">برای صحبت کردن بزنید</string>
+    <string name="status_loading">آماده می‌شوم…</string>
+    <string name="status_listening">گوش می‌دهم…</string>
+    <string name="status_preparing">در حال بررسی…</string>
+    <string name="status_running">در حال انجام…</string>
+    <string name="status_sending">در حال فرستادن…</string>
+    <string name="status_speaking">برای جواب دادن بزنید</string>
+    <string name="status_answer">منتظر جواب شما</string>
+    <string name="type_command">یا بنویسید…</string>
+    <string name="type_answer">جواب را بنویسید…</string>
+    <string name="send_text">فرستادن متن</string>
+    <string name="cancel_all">لغو همه</string>
+    <string name="you_said">شما گفتید</string>
+    <string name="step_of">فرمان %1$s از %2$s</string>
+    <string name="clear_result">پاک کردن نتیجه</string>
+    <string name="outcome_done">انجام شد</string>
+    <string name="outcome_failed">انجام نشد</string>
+    <string name="outcome_cancelled">لغو شد</string>
+    <string name="outcome_uncertain">نامعلوم</string>
+
+    <!-- Questions -->
+    <string name="confirm_title">تأیید می‌کنید؟</string>
+    <string name="confirm_message_text">متن پیام</string>
+    <string name="confirm_call">تماس بگیر</string>
+    <string name="confirm_send">بفرست</string>
+    <string name="confirm_do">انجام بده</string>
+    <string name="confirm_hint">می‌توانید بگویید «بله» یا «نه».</string>
+    <string name="unclear_answer">متوجه جواب نشدم. دکمه را بزنید یا دوباره بگویید.</string>
+    <string name="choose_none">هیچ‌کدام</string>
+    <string name="input_skip">منصرف شدم</string>
+    <string name="permission_title">اجازه لازم است</string>
+    <string name="permission_allow">ادامه و دادن اجازه</string>
+    <string name="permission_blocked">اجازه داده نشد. اگر اندروید دیگر این سؤال را نشان نمی‌دهد، اجازه را از تنظیمات گوشی بدهید و برگردید.</string>
+    <string name="permission_open_settings">رفتن به تنظیمات گوشی</string>
+    <string name="permission_not_now">فعلاً نه</string>
+    <string name="continue_title">ادامه بدهم؟</string>
+    <string name="continue_away">از برنامه بیرون رفته بودید.</string>
+    <string name="continue_remaining">%1$s فرمان دیگر مانده است.</string>
+    <string name="continue_yes">ادامه بده</string>
+    <string name="continue_no">بقیه را لغو کن</string>
+
+    <!-- Said by the assistant -->
+    <string name="say_nothing_heard">چیزی نشنیدم. دوباره دکمه را بزنید و کمی نزدیک‌تر حرف بزنید.</string>
+    <string name="say_not_understood">متوجه این فرمان نشدم. نمونه‌ها را در راهنما ببینید.</string>
+    <string name="say_negated">باشد، کاری انجام نمی‌دهم.</string>
+    <string name="say_not_supported">این کار را هنوز بلد نیستم.</string>
+    <string name="say_failed">این کار انجام نشد. دوباره امتحان کنید.</string>
+    <string name="say_cancelled">لغو شد.</string>
+    <string name="say_maybe_done">این کار شروع شده بود و دیگر نمی‌شود جلویش را گرفت. نتیجه همین‌جا می‌آید.</string>
+    <string name="say_microphone_missing">برای شنیدن، اجازهٔ میکروفون لازم است. می‌توانید فرمان را بنویسید.</string>
+    <string name="say_microphone_failed">میکروفون در دسترس نیست. شاید برنامهٔ دیگری از آن استفاده می‌کند.</string>
+    <string name="say_model_failed">تشخیص گفتار آماده نشد. برنامه را ببندید و دوباره باز کنید.</string>
+    <string name="say_unclear_yes_no">متوجه نشدم. بگویید بله یا نه.</string>
+    <string name="say_unclear_choice">متوجه نشدم. اسم یا شماره‌اش را بگویید.</string>
+    <string name="say_continue">فرمان‌های بعدی را ادامه بدهم؟</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">حرف بزنید، انجام می‌شود</string>
+    <string name="welcome_body">فرمان صدای شما را روی همین گوشی به متن تبدیل می‌کند. صدا ضبط نمی‌شود و جایی فرستاده نمی‌شود.</string>
+    <string name="welcome_point_mic">میکروفون فقط وقتی باز است که برنامه روی صفحه باشد و بنویسد «گوش می‌دهم».</string>
+    <string name="welcome_point_confirm">پیش از تماس و فرستادن پیام از شما می‌پرسد.</string>
+    <string name="welcome_point_more">بقیهٔ اجازه‌ها فقط وقتی لازم شوند پرسیده می‌شوند.</string>
+    <string name="welcome_allow">اجازهٔ میکروفون</string>
+    <string name="welcome_type">فعلاً می‌نویسم</string>
+    <string name="microphone_blocked">اجازهٔ میکروفون بسته است. از تنظیمات گوشی بازش کنید و برگردید.</string>
+    <string name="try_again">دوباره بپرس</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_commands">فرمان‌ها</string>
+    <string name="confirm_calls">تأیید پیش از تماس</string>
+    <string name="confirm_calls_body">اگر خاموش باشد، تماس بدون پرسیدن گرفته می‌شود. پیام‌ها همیشه تأیید می‌خواهند.</string>
+    <string name="spoken_replies">جواب صوتی</string>
+    <string name="spoken_replies_body">سؤال‌ها و نتیجه‌ها با صدا هم گفته می‌شوند.</string>
+    <string name="spoken_replies_missing">روی این گوشی صدای فارسی آفلاین نصب نیست؛ جواب‌ها فقط نوشته می‌شوند.</string>
+    <string name="listen_on_open">گوش دادن هنگام باز شدن</string>
+    <string name="listen_on_open_body">با باز کردن برنامه، بدون زدن دکمه گوش می‌دهد.</string>
+    <string name="settings_home">خانه</string>
+    <string name="settings_home_row">کولر و وسایل خانه</string>
+    <string name="settings_home_row_body">فروسرخ، Home Assistant و وب‌هوک</string>
+    <string name="settings_more">بیشتر</string>
+    <string name="settings_help">راهنمای فرمان‌ها</string>
+    <string name="settings_about">دربارهٔ فرمان و مجوزها</string>
+
+    <!-- Home settings -->
+    <string name="home_title">کولر و وسایل خانه</string>
+    <string name="ac_title">کولر</string>
+    <string name="ac_method_none">تنظیم نشده</string>
+    <string name="ac_method_none_body">فرمان‌های کولر کار نمی‌کنند.</string>
+    <string name="ac_cooler">کولر آبی</string>
+    <string name="ac_cooler_body">فقط روشن و خاموش می‌شود؛ مثل یک وسیله اضافه‌اش کنید.</string>
+    <string name="ac_cooler_alias">کولر</string>
+    <string name="ac_method_infrared">فروسرخ گوشی</string>
+    <string name="ac_method_infrared_body">مثل کنترل کولر، روبه‌روی دستگاه.</string>
+    <string name="ac_method_infrared_missing">این گوشی فرستندهٔ فروسرخ ندارد.</string>
+    <string name="ac_method_ha">Home Assistant</string>
+    <string name="ac_method_ha_body">از راه کولری که در Home Assistant دارید.</string>
+    <string name="ac_method_webhook">وب‌هوک</string>
+    <string name="ac_method_webhook_body">فرستادن فرمان به یک نشانی اینترنتی.</string>
+    <string name="brand_title">مارک کولر</string>
+    <string name="brand_body">گوشی را روبه‌روی کولر بگیرید و «آزمایش» را بزنید. با هر آزمایش، فرمان روشن شدن، ۲۴ درجه و خنک فرستاده می‌شود. بعضی مارک‌ها چند نوع دارند؛ یکی‌یکی امتحان کنید تا کولر جواب بدهد.</string>
+    <string name="brand_none">هنوز مارکی انتخاب نشده است.</string>
+    <string name="brand_test">آزمایش</string>
+    <string name="brand_test_named">آزمایش %1$s</string>
+    <string name="brand_question">روشن شد؟</string>
+    <string name="brand_question_body">فرمان %1$s فرستاده شد. اگر کولر روشن شد، همین مارک ذخیره می‌شود.</string>
+    <string name="brand_yes">بله، همین است</string>
+    <string name="brand_next">نه، بعدی: %1$s</string>
+    <string name="brand_retry">دوباره بفرست</string>
+    <string name="ac_entity">کولر در Home Assistant</string>
+    <string name="entity_pick">انتخاب از فهرست</string>
+    <string name="entity_change">تغییر</string>
+    <string name="entity_none">انتخاب نشده</string>
+    <string name="entity_search">جست‌وجو</string>
+    <string name="entity_empty">چیزی پیدا نشد. نشانی و توکن را بررسی کنید.</string>
+    <string name="entity_needs_ha">اول در پایین صفحهٔ «کولر و وسایل خانه» به Home Assistant وصل شوید.</string>
+    <string name="loading">در حال گرفتن فهرست…</string>
+    <string name="ac_webhook">نشانی وب‌هوک کولر</string>
+    <string name="ac_webhook_body">نشانی باید جای چیزهایی را که می‌گویید داشته باشد: {power} روشن و خاموش، {temp} دما، {mode} حالت، {fan} باد و {swing} چرخش.</string>
+    <string name="ha_title">اتصال Home Assistant</string>
+    <string name="ha_url">نشانی</string>
+    <string name="ha_url_hint">http://192.168.1.10:8123</string>
+    <string name="ha_token">توکن دسترسی</string>
+    <string name="ha_token_saved">ذخیره شده؛ برای تغییر، توکن تازه بنویسید</string>
+    <string name="ha_token_help">در Home Assistant، پایین صفحهٔ پروفایل، یک Long-lived access token بسازید.</string>
+    <string name="ha_save_test">ذخیره و آزمایش</string>
+    <string name="ha_testing">در حال آزمایش…</string>
+    <string name="ha_disconnect">حذف اتصال</string>
+    <string name="ha_disconnect_question">نشانی و توکن Home Assistant از گوشی پاک شود؟</string>
+    <string name="devices_title">وسایل دیگر</string>
+    <string name="devices_body">چراغ، پریز، پنکه و هر چیزی که روشن و خاموش می‌شود.</string>
+    <string name="devices_empty">هنوز وسیله‌ای اضافه نشده است.</string>
+    <string name="device_add">افزودن وسیله</string>
+    <string name="device_edit">ویرایش وسیله</string>
+    <string name="device_name">اسم، همان‌طور که می‌گویید</string>
+    <string name="device_name_hint">چراغ هال</string>
+    <string name="device_aliases">اسم‌های دیگر</string>
+    <string name="device_aliases_body">با ویرگول جدا کنید؛ مثلاً: لامپ هال، لوستر</string>
+    <string name="device_room">اتاق (اختیاری)</string>
+    <string name="device_method">روش کنترل</string>
+    <string name="device_entity_title">وسیله در Home Assistant</string>
+    <string name="device_entity">یا شناسه‌اش را بنویسید</string>
+    <string name="device_on_url">نشانی روشن کردن</string>
+    <string name="device_off_url">نشانی خاموش کردن</string>
+    <string name="webhook_help">درخواست با روش GET فرستاده می‌شود. برای POST بنویسید: ⁦POST http://…⁩</string>
+    <string name="http_help">نشانی http فقط داخل شبکهٔ خانه کار می‌کند و رمزنگاری ندارد؛ روی وای‌فای جای دیگر فرمان خانه ندهید. بیرون از خانه https لازم است.</string>
+    <string name="device_name_missing">اسم وسیله را بنویسید.</string>
+    <string name="device_entity_missing">وسیله را از فهرست انتخاب کنید یا شناسه‌اش را بنویسید.</string>
+    <string name="device_url_missing">دست‌کم یکی از دو نشانی را بنویسید.</string>
+    <string name="url_invalid">نشانی باید با http:// یا https:// شروع شود.</string>
+    <string name="device_delete">حذف وسیله</string>
+    <string name="device_delete_question">«%1$s» حذف شود؟</string>
+
+    <!-- Help -->
+    <string name="help_title">چه چیزهایی می‌شود گفت</string>
+    <string name="help_intro">لازم نیست جمله‌ها دقیقاً همین باشند. چند فرمان را هم می‌شود پشت سر هم گفت: «چراغ رو خاموش کن و ساعت ۷ بیدارم کن».</string>
+    <string name="help_calls">تماس</string>
+    <string-array name="help_calls_items">
+        <item>با علی تماس بگیر</item>
+        <item>به مامان زنگ بزن</item>
+        <item>شمارهٔ ۰۹۱۲۱۲۳۴۵۶۷ رو بگیر</item>
+    </string-array>
+    <string name="help_messages">پیام</string>
+    <string-array name="help_messages_items">
+        <item>به مریم پیامک بده دیر می‌رسم</item>
+        <item>به علی و مریم پیامک بده راه افتادم</item>
+        <item>به رضا تو واتساپ بگو رسیدم</item>
+        <item>به سارا تو تلگرام پیام بده</item>
+    </string-array>
+    <string name="help_time">زنگ و تایمر</string>
+    <string-array name="help_time_items">
+        <item>ساعت ۷ صبح بیدارم کن</item>
+        <item>شنبه‌ها ساعت شش و نیم زنگ بذار</item>
+        <item>ده دقیقه تایمر بذار</item>
+        <item>یادم بنداز پس‌فردا ساعت ۵ عصر برم دکتر</item>
+        <item>زنگ‌هامو نشون بده</item>
+        <item>ساعت چنده؟</item>
+        <item>امروز چندمه؟</item>
+    </string-array>
+    <string name="help_phone">گوشی</string>
+    <string-array name="help_phone_items">
+        <item>چراغ‌قوه رو روشن کن</item>
+        <item>صدا رو کم کن</item>
+        <item>نور صفحه رو بذار روی ۵۰ درصد</item>
+        <item>آهنگ بعدی</item>
+        <item>عکس بگیر</item>
+        <item>چقدر شارژ دارم؟</item>
+        <item>تنظیمات وای‌فای رو باز کن</item>
+    </string-array>
+    <string name="help_apps">برنامه، مسیر و جست‌وجو</string>
+    <string-array name="help_apps_items">
+        <item>دوربین رو باز کن</item>
+        <item>مسیر میدان آزادی رو نشون بده</item>
+        <item>در مورد حافظ جستجو کن</item>
+    </string-array>
+    <string name="help_home">خانه</string>
+    <string-array name="help_home_items">
+        <item>کولر رو روشن کن</item>
+        <item>کولر رو بذار روی ۲۴</item>
+        <item>کولر رو دو درجه کم کن</item>
+        <item>چراغ هال رو خاموش کن</item>
+    </string-array>
+    <string name="help_home_note">کولر و وسایل خانه را اول در تنظیمات اضافه کنید.</string>
+    <string name="help_answers">جواب دادن به سؤال‌ها</string>
+    <string name="help_answers_body">«بله»، «آره» یا «بفرست» تأیید می‌کند. «نه»، «لغو» یا «بیخیال» منصرف می‌شود. سکوت هیچ‌وقت تأیید حساب نمی‌شود.</string>
+
+    <!-- About -->
+    <string name="about_title">دربارهٔ فرمان</string>
+    <string name="about_version">نسخهٔ %1$s</string>
+    <string name="about_body">فرمان صوتی فارسی برای اندروید. تشخیص گفتار روی گوشی انجام می‌شود و برنامه هیچ آماری جمع نمی‌کند.</string>
+    <string name="about_license">این برنامه نرم‌افزار آزاد است و با مجوز GPL-3.0 منتشر می‌شود.</string>
+    <string name="about_parts">بخش‌های به‌کاررفته</string>
+    <string name="license_read">خواندن مجوز</string>
+    <string name="license_tinyasr">TinyASR</string>
+    <string name="license_tinyasr_body">تشخیص گفتار، ساختهٔ Telegram</string>
+    <string name="license_silero">Silero VAD</string>
+    <string name="license_silero_body">تشخیص شروع و پایان صحبت، مجوز MIT</string>
+    <string name="license_ir">IRremoteESP8266</string>
+    <string name="license_ir_body">مرجع پروتکل‌های فروسرخ کولرها، مجوز LGPL-2.1</string>
+    <string name="license_vazirmatn">Vazirmatn</string>
+    <string name="license_vazirmatn_body">قلم برنامه، ساختهٔ صابر راستی‌کردار، مجوز OFL-1.1</string>
+</resources>

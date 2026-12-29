@@ -1,0 +1,4 @@
+The byte layouts, timings and checksums in this module were learned from the IRremoteESP8266 project
+(https://github.com/crankyoldgit/IRremoteESP8266), Copyright David Conran and contributors, LGPL-2.1-or-later.
+The Kotlin code is a separate implementation. The test vectors (state bytes, and the recordings of real remotes in
+src/test/resources/captures.txt) come from that project's unit tests, commit 1e2f0f3ef0a93cbf2a8ddb2e95130f8f4c584b3f.

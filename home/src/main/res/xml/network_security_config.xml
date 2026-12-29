@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Home Assistant, Tasmota and ESP relays usually speak plain http inside the home network. This file can only name
+  hosts, not address ranges, so cleartext is permitted here and the rule is enforced in code: HomeUrl refuses http for
+  everything but private, loopback and link-local addresses, .local names and names without a dot. Any other client in
+  this app must use https.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

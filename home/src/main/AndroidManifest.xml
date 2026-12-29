@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+
+    <!-- Most phones have no infrared emitter; the other ways to control the home still work there. -->
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+
+</manifest>
