@@ -200,6 +200,10 @@ class TinyAsrEngine internal constructor(
                     }
                 }
             }
+            if (!freeText) {
+                val command = commandBeforeTalk(speaker.sinceStart(transcript.words), heard.toFloat() / SAMPLE_RATE)
+                if (command != null) return SpeechEvent.Final(command.joined())
+            }
             if (text.isEmpty() && heard >= SILENT_SECONDS * SAMPLE_RATE) return NOTHING_HEARD
         }
         currentCoroutineContext().ensureActive()

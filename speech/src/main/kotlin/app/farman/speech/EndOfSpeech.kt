@@ -23,15 +23,16 @@ internal object Pause {
     /** More for a speaker who has fallen silent while others talk, as only the loudness tells. */
     const val OTHERS = 0.4f
 
+    /** Of talk without a word of any command, after a whole command. */
+    const val TALK = 5f
+
     /** At most this much more if it just got loud: the first moment of a word is not yet speech to the VAD. */
     const val ONSET = 0.5f
 }
 
 /** The silence to wait for after [text], which may still lack its last word. */
 internal fun pauseAfter(text: String): Float {
-    val words = text.replace('ي', 'ی').replace('ك', 'ک').split(' ')
-        .map { w -> w.trim { !it.isLetterOrDigit() } }
-        .filter { it.isNotEmpty() }
+    val words = plain(text)
     return when {
         words.isEmpty() -> Pause.USUAL
         words.any { it in MESSAGE } -> if (words.last() in EXPECTS_MORE) Pause.OPEN else Pause.MESSAGE
@@ -46,6 +47,27 @@ internal fun pauseAfter(text: String): Float {
 /** The same for a turn that may be [freeText], such as a message, in which a whole command ends nothing early. */
 internal fun pauseAfter(text: String, freeText: Boolean): Float =
     if (freeText) maxOf(pauseAfter(text), Pause.MESSAGE) else pauseAfter(text)
+
+/**
+ * The whole command that [words] begin with if all that came after it, for [Pause.TALK] seconds up to [now], has no
+ * word of a command in it: people beside the speaker are talking, as loud as they are. Null otherwise.
+ */
+internal fun commandBeforeTalk(words: List<Word>, now: Float): List<Word>? {
+    for (count in words.size - 1 downTo 2) {
+        if (plain(words[count].text).any(::isOfCommands)) return null
+        val command = words.take(count)
+        if (pauseAfter(command.joined()) <= Pause.NEXT) return command.takeIf { now - words[count].start >= Pause.TALK }
+    }
+    return null
+}
+
+private fun isOfCommands(word: String) = word in VERBS || word in ACTIONS || word in MESSAGE || word in FREE_TEXT || word in UNITS ||
+    word in QUESTIONS || word == "شماره" || isNumber(word) || TIMED.any(word::startsWith)
+
+/** The words of [text] without punctuation and with Persian letters. */
+private fun plain(text: String): List<String> = text.replace('ي', 'ی').replace('ك', 'ک').split(' ')
+    .map { w -> w.trim { !it.isLetterOrDigit() } }
+    .filter { it.isNotEmpty() }
 
 /**
  * Only what cannot well go on: an object, then its verb. Where the verb may come first ("زنگ بزن به مامان", "تایمر

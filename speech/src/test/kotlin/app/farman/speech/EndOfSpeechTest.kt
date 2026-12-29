@@ -48,4 +48,22 @@ class EndOfSpeechTest {
         // "بگو" misheard
         "به مریم بگه در رو باز کن",
     )
+
+    private fun before(text: String, seconds: Float, now: Float) =
+        commandBeforeTalk(text.split(' ').mapIndexed { i, w -> Word(w, i * seconds) }, now)?.joined()
+
+    @Test fun `talk after a whole command is left out once it has gone on for long`() {
+        val talk = "کولر رو روشن کن. دیروز با بچه‌ها رفتیم پارک و هوا خیلی خوب بود"
+        assertEquals("کولر رو روشن کن.", before(talk, 0.4f, 4 * 0.4f + 5.1f))
+        assertEquals(null, before(talk, 0.4f, 4 * 0.4f + 4.9f))
+    }
+
+    @Test fun `a second command is never taken for talk`() {
+        for (more in listOf("و به علی رضایی بگو دیر می‌رسم خونه", "بعد هم چراغ رو خاموش", "با شماره صفر نهصد و دوازده", "و یادم بنداز نون بخرم")) {
+            assertEquals(null, before("کولر رو روشن کن $more", 0.4f, 60f))
+        }
+        assertEquals(null, before("به مریم بگو کولر رو روشن کن من دارم میام خونه", 0.4f, 60f))
+        assertEquals(null, before("کولر رو روشن کن", 0.4f, 60f))
+        assertEquals(null, before("دیروز با بچه‌ها رفتیم پارک و هوا خوب بود", 0.4f, 60f))
+    }
 }
