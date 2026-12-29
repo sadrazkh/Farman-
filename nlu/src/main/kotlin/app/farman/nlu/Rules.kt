@@ -1089,7 +1089,7 @@ internal class Rules(
         val SAYING = w("بگم بپرسم بنویسم")
         /** What is arranged for a time: "بلیط بگیرم فردا" may be about a ticket for tomorrow. */
         val BOOKING = w("قرار وقت نوبت بلیط بلیت رزرو میز جا دعوت")
-        val GOING = w("برم بریم بیام برسم برگردم")
+        val GOING = w("برم بریم بیام برسم برگردم ببرم")
         /** Of the words that may stand in a time, those that can begin it. */
         val BEFORE_TIME = w("امروز فردا پسفردا برای واسه سر راس روز در")
         val NOT_BEFORE_TIME = w("تا از قبل بعد و یا نه ولی که مگر پس هر حدود حدودای حوالی طرفای نزدیک نزدیکای دور غیر بجز جز به با مثل")
