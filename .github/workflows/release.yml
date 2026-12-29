@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Notes, and the tag must match the app's version
         run: |
@@ -29,7 +29,7 @@ jobs:
           awk -v v="[$ver]" '/^## \[/ { p = index($0, v) > 0; next } p' CHANGELOG.md > notes.md
           test -s notes.md || { echo "::error::No section for $ver in CHANGELOG.md"; exit 1; }
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: farman-apk
           path: out
