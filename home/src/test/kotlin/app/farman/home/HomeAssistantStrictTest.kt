@@ -29,8 +29,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HomeAssistantStrictTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val home =
-        HomeModule(context, testRank, FakeTransmitter(false), FakeCipher(), HttpClient(1_000, 700), messageGapMs = 0)
+    private var home = home(PATIENT)
     private val token = "eyJ.long-lived_Token"
     private val assistant = FakeHomeAssistant(token)
     private val servers = mutableListOf<TestServer>()
@@ -38,6 +37,9 @@ class HomeAssistantStrictTest {
 
     @After
     fun closeServers() = servers.forEach { it.close() }
+
+    private fun home(http: HttpClient) =
+        HomeModule(context, testRank, FakeTransmitter(false), FakeCipher(), http, messageGapMs = 0)
 
     private fun serve(answer: (Request) -> Reply?) = TestServer(answer = answer).also { servers += it }
 
@@ -289,6 +291,7 @@ class HomeAssistantStrictTest {
 
     @Test
     fun `slow and broken answers`() {
+        home = home(IMPATIENT)
         assistant.climate()
         fun failing(method: String, how: () -> Reply?) = serve { if (it.method == method) how() else assistant.answer(it) }
         val unsure = "شاید دستور انجام شده باشد"

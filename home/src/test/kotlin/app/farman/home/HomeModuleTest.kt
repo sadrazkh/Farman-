@@ -31,11 +31,13 @@ class HomeModuleTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val transmitter = FakeTransmitter()
     private val cipher = FakeCipher()
-    private val home = HomeModule(context, testRank, transmitter, cipher, HttpClient(1_000, 700), messageGapMs = 0)
+    private var home = home(PATIENT)
     private val servers = mutableListOf<TestServer>()
 
     @After
     fun closeServers() = servers.forEach { it.close() }
+
+    private fun home(http: HttpClient) = HomeModule(context, testRank, transmitter, cipher, http, messageGapMs = 0)
 
     private fun server(answer: (Request) -> Reply?) = TestServer(answer = answer).also { servers += it }
 
@@ -278,6 +280,7 @@ class HomeModuleTest {
 
     @Test
     fun `no answer in time`() {
+        home = home(IMPATIENT)
         val server = server { if (it.method == "GET") climate() else null }
         useHomeAssistant(server)
         val result = run(ac(power = true))

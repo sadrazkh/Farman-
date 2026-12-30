@@ -19,4 +19,7 @@ Tools live in `D:\AndroidDev`. In Git Bash: `source scripts/env.sh`, then for ex
 
 `source scripts/env.sh` also sets `ANDROID_SERIAL=emulator-5554`, so installs and device tests do not touch other attached emulators or phones. Set it yourself to use another device.
 
+End of a turn (`speech`): `EndOfSpeech.kt` picks the silence to wait for from the words said so far, `Speaker.kt` tells the
+one holding the phone from quieter people by loudness. Change the numbers only with the bench, `D:\AndroidDev\asr-test\bench`.
+
 Device tests: `./gradlew :speech:connectedDebugAndroidTest :home:connectedDebugAndroidTest :app:connectedDebugAndroidTest` (they uninstall the app afterwards).

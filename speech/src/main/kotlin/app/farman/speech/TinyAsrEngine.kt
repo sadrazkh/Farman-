@@ -195,8 +195,11 @@ class TinyAsrEngine internal constructor(
                 if (quiet >= pause + Pause.ONSET || (quiet >= pause && !speaker.isStarting)) break
                 // speech that has gone on for longer than the soft end of a sentence is someone else's
                 if (speaker.others >= OTHERS_HEARD) {
-                    val own = speaker.own(words).joined()
-                    if (own.isNotEmpty() && speaker.silence >= pauseAmongOthers(own, freeText)) return SpeechEvent.Final(own)
+                    val mine = speaker.own(words)
+                    val own = mine.joined()
+                    if (own.isNotEmpty() && speaker.silence >= pauseAmongOthers(own, freeText) &&
+                        (freeText || !takesBack(words.drop(mine.size)))
+                    ) return SpeechEvent.Final(own)
                 }
             }
             if (!freeText) {

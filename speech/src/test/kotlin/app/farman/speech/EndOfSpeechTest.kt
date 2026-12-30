@@ -64,6 +64,16 @@ class EndOfSpeechTest {
         assertEquals(null, before(talk, 0.4f, 4 * 0.4f + 4.9f))
     }
 
+    @Test fun `a command called off is not carried out by leaving that out`() {
+        for (more in listOf("نه بابا هوا خوبه امروز", "وای پشیمون شدم هوا خوبه", "اصلا ولش هوا خوبه", "نمی خواد هوا خوبه")) {
+            assertEquals(null, before("کولر رو روشن کن $more", 0.4f, 60f))
+        }
+        // "no" later in other people's talk is not about the command
+        fun words(text: String) = text.split(' ').map { Word(it, 0f) }
+        assertEquals(false, takesBack(words("دیروز گفت نه هوا خوبه")))
+        assertEquals(true, takesBack(words("نه، هوا خوبه")))
+    }
+
     @Test fun `a second command is never taken for talk`() {
         for (more in listOf("و به علی رضایی بگو دیر می‌رسم خونه", "بعد هم چراغ رو خاموش", "با شماره صفر نهصد و دوازده", "و یادم بنداز نون بخرم")) {
             assertEquals(null, before("کولر رو روشن کن $more", 0.4f, 60f))

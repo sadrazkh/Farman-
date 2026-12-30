@@ -21,6 +21,12 @@ internal class Reply(
     val type: String = "application/json",
 )
 
+/** For tests in which every request is answered, however busy the computer is. */
+internal val PATIENT = HttpClient(10_000, 20_000)
+
+/** For tests in which the answer never comes. */
+internal val IMPATIENT = HttpClient(10_000, 700)
+
 /** Ends the connection without an answer. */
 internal class HangUp : RuntimeException()
 

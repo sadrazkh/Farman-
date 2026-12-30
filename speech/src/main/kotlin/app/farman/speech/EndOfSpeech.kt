@@ -66,9 +66,20 @@ internal fun commandBeforeTalk(words: List<Word>, now: Float): List<Word>? {
     for (count in words.size - 1 downTo 2) {
         if (plain(words[count].text).any(::isOfCommands)) return null
         val command = words.take(count)
-        if (pauseAfter(command.joined()) <= Pause.NEXT) return command.takeIf { now - words[count].start >= Pause.TALK }
+        if (pauseAfter(command.joined()) <= Pause.NEXT) {
+            return command.takeIf { now - words[count].start >= Pause.TALK && !takesBack(words.drop(count)) }
+        }
     }
     return null
+}
+
+/**
+ * Whether [after], heard behind a command, may be the speaker thinking better of it. It must not be left out as other
+ * people's talk then: rather nothing understood than something done that was called off.
+ */
+internal fun takesBack(after: List<Word>): Boolean {
+    val words = plain(after.joined())
+    return words.firstOrNull() in NO || words.any { it in CALL_OFF }
 }
 
 private fun isOfCommands(word: String) = word in VERBS || word in ACTIONS || word in MESSAGE || word in FREE_TEXT || word in UNITS ||
@@ -120,6 +131,11 @@ private val UNITS = words("درجه درصد")
 private val VERBS = words("کن بگیر بزن بذار بزار بده ببند")
 private val ACTIONS = words("روشن خاموش باز زیاد کم نشون قطع پخش بی‌صدا")
 private val LEAVES = words("باز نشون")
+private val NO = words("نه نع نخیر")
+private val CALL_OFF = words(
+    "ولش بیخیال بی‌خیال خیال لغو لغوش کنسل کنسلش نکن نزن نگیر نذار نزار نفرست نده نبند نمیخواد نمی‌خواد خواد نمیخوام نمی‌خوام پشیمون پشیمان " +
+        "اشتباه صبر وایسا",
+)
 private val TIMED = listOf("تایمر", "بیدار", "زنگ", "آلارم")
 private val NUMBERS = words(
     "صفر یک دو سه چهار پنج شش هفت هشت نه ده یازده دوازده سیزده چهارده پانزده پونزده شانزده شونزده هفده هجده نوزده " +

@@ -193,6 +193,12 @@ class TinyAsrEngineTest {
         assertEquals(2.2 + 1.5, seconds, 0.01) // of others' speech; DONE + OTHERS are over by then
     }
 
+    @Test fun `a command called off in a low voice is not carried out`() = run {
+        val words = talk.take(6) + listOf("نه" to 2.8, "ولش" to 3.0, "بعدا" to 3.4)
+        val (last, _) = amongOthers(words) { if (it in 11 until 22) -20.0 else -34.0 }
+        assertEquals(SpeechEvent.Final(words.drop(2).joinToString(" ") { it.first }), last)
+    }
+
     @Test fun `a sentence may end softly`() = run {
         var pushes = 0
         val words = "کولر رو بذار روی هفتاد درصد".split(' ')
