@@ -28,9 +28,9 @@ class HintsTest {
     }
 
     @Test fun `level goes from silence to loud speech`() {
-        assertEquals(0f, level(ShortArray(100), 100), 0f)
-        assertEquals(0f, level(ShortArray(0), 0), 0f)
-        assertEquals(1f, level(ShortArray(100) { Short.MIN_VALUE }, 100), 0f)
-        assertEquals(0.56f, level(ShortArray(100) { 1036 }, 100), 0.01f) // -30 dB
+        assertEquals(0f, level(decibels(ShortArray(100), 100)), 0f)
+        assertEquals(0f, level(decibels(ShortArray(0), 0)), 0f)
+        assertEquals(1f, level(decibels(ShortArray(100) { Short.MIN_VALUE }, 100)), 0f)
+        assertEquals(0.56f, level(decibels(ShortArray(100) { 1036 }, 100)), 0.01f) // -30 dB
     }
 }

@@ -4,16 +4,11 @@ import org.json.JSONArray
 
 /** The text of one session, kept up to date from TinyASR's events (their form is documented in tinyasr.h). */
 internal class Transcript {
-    private class Word(val text: String, val join: Boolean)
-
     private val committed = mutableListOf<Word>()
     private var pending = emptyList<Word>()
 
     /** Committed words, then those that may still change. */
-    val text: String get() = join(committed + pending)
-
-    /** Punctuation alone is not speech. */
-    val isEmpty: Boolean get() = (committed + pending).none { w -> w.text.any(Char::isLetterOrDigit) }
+    val words: List<Word> get() = committed + pending
 
     /**
      * Takes the events of one push. True when they end the speaker's turn: TinyASR then commits everything it has. A
@@ -41,13 +36,14 @@ internal class Transcript {
 
     private fun words(list: JSONArray): List<Word> = List(list.length()) {
         val word = list.getJSONObject(it)
-        Word(word.getString("text"), word.optBoolean("join"))
+        Word(word.getString("text"), word.optDouble("start", 0.0).toFloat(), word.optBoolean("join"))
     }
-
-    private fun join(words: List<Word>) = buildString {
-        for (w in words) {
-            if (isNotEmpty() && !w.join) append(' ')
-            append(w.text)
-        }
-    }.trim()
 }
+
+/** The words as text; empty if there is only punctuation, which is not speech. */
+internal fun List<Word>.joined(): String = if (none { w -> w.text.any(Char::isLetterOrDigit) }) "" else buildString {
+    for (w in this@joined) {
+        if (isNotEmpty() && !w.join) append(' ')
+        append(w.text)
+    }
+}.trim()

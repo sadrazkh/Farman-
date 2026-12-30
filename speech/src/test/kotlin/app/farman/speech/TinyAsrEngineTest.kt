@@ -113,7 +113,8 @@ class TinyAsrEngineTest {
 
     @Test fun `the silence that ends the turn depends on what was said`() = run {
         val hints = listOf("کولر")
-        assertEquals(8, waited("کولر رو روشن کن", hints))
+        assertEquals(8, waited("تلگرام رو باز کن", hints))
+        assertEquals(12, waited("کولر رو روشن کن", hints))
         assertEquals(16, waited("زنگ بزن به مامان", hints))
         assertEquals(20, waited("به مریم بگو دیر می‌رسم", hints))
         assertEquals(24, waited("به مریم بگو", hints))
@@ -147,6 +148,97 @@ class TinyAsrEngineTest {
         )
         engine.listen(listOf("کولر")).toList()
         assertEquals(12 + 24, fake.pushes)
+    }
+
+    /**
+     * What [words] (with their starts) come to when each 0.1 s is as loud as [decibels] says, while the VAD hears
+     * speech all along; the seconds it took.
+     */
+    private suspend fun amongOthers(words: List<Pair<String, Double>>, decibels: (Int) -> Double): Pair<SpeechEvent, Double> {
+        var pushes = 0
+        fun json(all: List<Pair<String, Double>>) = all.joinToString(",", "[", "]") { (w, at) -> """{"text":"$w","start":$at,"end":$at}""" }
+        val fake = object : Recognizer {
+            override fun open(phrases: String) = object : Recognizer.Session {
+                override fun push(pcm: ShortArray, count: Int): String {
+                    pushes++
+                    return """[{"type":"partial","open":${json(words.filter { it.second < pushes / 10.0 })},"tail":[]}]"""
+                }
+                override fun quiet() = 0f
+                override fun finish() = """[{"type":"commit","words":${json(words)}},{"type":"partial","open":[],"tail":[]}]"""
+                override fun close() = Unit
+            }
+            override fun close() = Unit
+        }
+        val input = object : AudioInput {
+            override fun read(buffer: ShortArray, wait: Boolean): Int {
+                buffer.fill((32768 * Math.pow(10.0, decibels(pushes) / 20)).toInt().toShort())
+                return buffer.size
+            }
+            override fun close() = Unit
+        }
+        val engine = TinyAsrEngine(
+            files = ModelFiles(File(folder.root, "asr")) { throw IOException("no asset") }.also { placeModels() },
+            recognizer = { _, _, _ -> fake },
+            pinThread = { 1 },
+            input = { input },
+        )
+        return engine.listen(listOf("کولر")).toList().last() to pushes / 10.0
+    }
+
+    private val talk = listOf("هوا" to 0.2, "خوبه" to 0.5, "به" to 1.0, "علی" to 1.2, "زنگ" to 1.6, "بزن" to 1.9, "دیروز" to 2.8, "رفتیم" to 3.0, "پارک" to 3.4)
+
+    @Test fun `quieter people nearby neither hold up the turn nor get into the text`() = run {
+        val (last, seconds) = amongOthers(talk) { if (it in 11 until 22) -20.0 else -34.0 }
+        assertEquals(SpeechEvent.Final("به علی زنگ بزن"), last)
+        assertEquals(2.2 + 1.5, seconds, 0.01) // of others' speech; DONE + OTHERS are over by then
+    }
+
+    @Test fun `a sentence may end softly`() = run {
+        var pushes = 0
+        val words = "کولر رو بذار روی هفتاد درصد".split(' ')
+        val fake = object : Recognizer {
+            override fun open(phrases: String) = object : Recognizer.Session {
+                override fun push(pcm: ShortArray, count: Int) = if (++pushes == 5) "[${partial(words, emptyList())}]" else "[]"
+                override fun quiet() = maxOf(0, pushes - 21) / 10f
+                override fun finish() = "[]"
+                override fun close() = Unit
+            }
+            override fun close() = Unit
+        }
+        val input = object : AudioInput {
+            override fun read(buffer: ShortArray, wait: Boolean): Int {
+                buffer.fill(if (pushes < 12) 3000 else if (pushes < 21) 900 else 0)
+                return buffer.size
+            }
+            override fun close() = Unit
+        }
+        val engine = TinyAsrEngine(
+            files = ModelFiles(File(folder.root, "asr")) { throw IOException("no asset") }.also { placeModels() },
+            recognizer = { _, _, _ -> fake },
+            pinThread = { 1 },
+            input = { input },
+        )
+        assertEquals(SpeechEvent.Final(words.joinToString(" ")), engine.listen(listOf("کولر")).toList().last())
+        assertEquals(21 + 12, pushes)
+    }
+
+    @Test fun `someone as loud as the speaker cannot be told apart`() = run {
+        val (last, seconds) = amongOthers(talk) { if (it in 11 until 22) -20.0 else -25.0 }
+        assertEquals(SpeechEvent.Final(talk.joinToString(" ") { it.first }), last)
+        assertEquals(20.0, seconds, 0.0)
+    }
+
+    @Test fun `a sound just as the turn would end gives it a moment more`() = run {
+        val fake = Fake(mapOf(3 to "[${partial("تلگرام رو باز کن".split(' '), emptyList())}]", 0 to "[${commit("تلگرام")}]"), silentAfter = 5)
+        val input = object : AudioInput {
+            override fun read(buffer: ShortArray, wait: Boolean): Int {
+                buffer.fill(if (fake.pushes < 5 || fake.pushes in 12..13) 3000 else 30)
+                return buffer.size
+            }
+            override fun close() = Unit
+        }
+        engine(fake) { input }.listen(listOf("کولر")).toList()
+        assertEquals(5 + 10, fake.pushes)
     }
 
     @Test fun `nothing said for six seconds`() = run {

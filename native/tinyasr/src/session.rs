@@ -210,7 +210,10 @@ impl<'m> Session<'m> {
         if !self.skip_stream {
             self.stream.finish();
         }
-        self.redecode(true);
+        // Farman: not again if nothing was heard since the last re-decode, which on a phone takes some 0.3 s
+        if self.full_dirty || self.opt.low_cpu || self.open.is_empty() {
+            self.redecode(true);
+        }
         self.close_last();
         self.commit(true);
         self.stoks.clear();

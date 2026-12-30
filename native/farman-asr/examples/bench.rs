@@ -11,6 +11,7 @@
 //!       --jobs N          files at a time (default 8)
 //!       --fast            only the last pass of each file: near enough to the real thing to compare settings
 //!       --trace           every change of the text and every 0.1 s of silence, for trying end-of-speech rules
+//!       --times           with --trace: also the second at which each word shown begins
 //!
 //! The same input gives the same output however busy the computer is: tinyasr spaces its passes by the time they take,
 //! and is told they take a tenth of the audio's length, as on a middling phone.
@@ -35,6 +36,7 @@ struct Settings {
     low_cpu: bool,
     fast: bool,
     trace: bool,
+    times: bool,
 }
 
 fn main() -> Result<(), String> {
@@ -54,6 +56,7 @@ fn main() -> Result<(), String> {
             "--low-cpu" => set.low_cpu = true,
             "--fast" => set.fast = true,
             "--trace" => set.trace = true,
+            "--times" => set.times = true,
             _ => files.push(a),
         }
     }
@@ -107,6 +110,7 @@ fn one(models: &Models, line: &str, set: &Settings) -> Result<String, String> {
         s.set_context_phrases(&set.phrases.iter().map(String::as_str).collect::<Vec<_>>(), set.score);
     }
 
+    let (mut said_at, mut open_at) = (Vec::new(), Vec::new());
     let (mut said, mut open, mut shown, mut trace, mut end, mut at) = (String::new(), String::new(), String::new(), String::new(), None, 0.0);
     for (i, frame) in pcm.chunks(FRAME).enumerate() {
         at = ((i + 1) * FRAME) as f64 / 16000.0;
@@ -117,15 +121,23 @@ fn one(models: &Models, line: &str, set: &Settings) -> Result<String, String> {
             match e {
                 Event::Commit(w) => {
                     said.push_str(&text(&w));
+                    said_at.extend(starts(&w));
                     committed = true;
                 }
-                Event::Partial { open: o, tail } => open = text(&o) + &text(&tail),
+                Event::Partial { open: o, tail } => {
+                    open = text(&o) + &text(&tail);
+                    open_at = [starts(&o), starts(&tail)].concat();
+                }
                 _ => {}
             }
         }
         let now = format!("{said}{open}");
         if set.trace && (now != shown || (s.quiet() > 0.0 && i % 3 == 0)) {
-            let _ = write!(trace, "{}[{at:.2},{:.2},{}]", if trace.is_empty() { "" } else { "," }, s.quiet(), quoted(&now));
+            let _ = write!(trace, "{}[{at:.2},{:.2},{}", if trace.is_empty() { "" } else { "," }, s.quiet(), quoted(&now));
+            if set.times {
+                let _ = write!(trace, ",{:.2?}", [&said_at[..], &open_at[..]].concat());
+            }
+            trace.push(']');
             shown = now;
         }
         if committed && open.is_empty() {
@@ -155,6 +167,11 @@ fn quoted(s: &str) -> String {
 
 fn text(ws: &[Word]) -> String {
     ws.iter().map(|w| if w.join { w.text.clone() } else { format!(" {}", w.text) }).collect()
+}
+
+/// When each word of [`text`] begins.
+fn starts(ws: &[Word]) -> Vec<f32> {
+    ws.iter().filter(|w| !w.join).map(|w| w.start).collect()
 }
 
 /// The samples of a WAV with a plain 44-byte header.
